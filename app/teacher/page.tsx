@@ -1,0 +1,700 @@
+"use client"
+
+import { useState } from "react"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Progress } from "@/components/ui/progress"
+import {
+  Users,
+  GraduationCap,
+  BookOpen,
+  Calendar,
+  Search,
+  Plus,
+  MoreHorizontal,
+  Settings,
+  LogOut,
+  FileText,
+  CheckCircle,
+  Clock,
+  Upload,
+  Download,
+} from "lucide-react"
+import Link from "next/link"
+import { useNotificationStore } from "@/lib/store"
+import { NotificationDropdown } from "@/components/notification-dropdown"
+
+export default function TeacherDashboard() {
+  const [searchQuery, setSearchQuery] = useState("")
+  const [tasks, setTasks] = useState([
+    {
+      id: 1,
+      title: "Grade Midterm Exams - MATH201",
+      dueDate: "Tomorrow",
+      priority: "high" as const,
+      type: "grading",
+      completed: false,
+    },
+    {
+      id: 2,
+      title: "Prepare Lesson Plan - Calculus",
+      dueDate: "Dec 20",
+      priority: "medium" as const,
+      type: "planning",
+      completed: false,
+    },
+    {
+      id: 3,
+      title: "Submit Attendance Report",
+      dueDate: "Dec 22",
+      priority: "low" as const,
+      type: "report",
+      completed: false,
+    },
+    {
+      id: 4,
+      title: "Parent-Teacher Conference",
+      dueDate: "Dec 25",
+      priority: "medium" as const,
+      type: "meeting",
+      completed: false,
+    },
+  ])
+
+  const addNotification = useNotificationStore((state) => state.addNotification)
+
+  const handleCompleteTask = (taskId: number) => {
+    setTasks((prev) => prev.map((task) => (task.id === taskId ? { ...task, completed: true } : task)))
+
+    const task = tasks.find((t) => t.id === taskId)
+    if (task) {
+      addNotification({
+        title: "Task Completed",
+        message: `"${task.title}" has been marked as completed`,
+        type: "success",
+      })
+    }
+  }
+
+  const handleTakeAttendance = (classCode: string) => {
+    addNotification({
+      title: "Attendance Started",
+      message: `Attendance session started for ${classCode}`,
+      type: "info",
+    })
+  }
+
+  const handleCreateAssignment = () => {
+    addNotification({
+      title: "Assignment Created",
+      message: "New assignment has been created successfully",
+      type: "success",
+    })
+  }
+
+  const teacherStats = [
+    {
+      title: "My Classes",
+      value: "6",
+      description: "Active classes this semester",
+      icon: BookOpen,
+      color: "text-blue-600",
+    },
+    {
+      title: "Total Students",
+      value: "184",
+      description: "Students across all classes",
+      icon: Users,
+      color: "text-green-600",
+    },
+    {
+      title: "Assignments",
+      value: tasks.filter((t) => t.type === "grading" && !t.completed).length.toString(),
+      description: "Pending grading",
+      icon: FileText,
+      color: "text-orange-600",
+    },
+    {
+      title: "Attendance Rate",
+      value: "92%",
+      description: "Average class attendance",
+      icon: CheckCircle,
+      color: "text-purple-600",
+    },
+  ]
+
+  const myClasses = [
+    {
+      id: 1,
+      name: "Mathematics - Algebra II",
+      code: "MATH201",
+      students: 32,
+      schedule: "Mon, Wed, Fri - 9:00 AM",
+      room: "Room 204",
+      progress: 75,
+    },
+    {
+      id: 2,
+      name: "Mathematics - Calculus I",
+      code: "MATH301",
+      students: 28,
+      schedule: "Tue, Thu - 11:00 AM",
+      room: "Room 204",
+      progress: 60,
+    },
+    {
+      id: 3,
+      name: "Mathematics - Statistics",
+      code: "MATH250",
+      students: 35,
+      schedule: "Mon, Wed - 2:00 PM",
+      room: "Room 206",
+      progress: 45,
+    },
+  ]
+
+  const recentStudents = [
+    {
+      id: 1,
+      name: "Alice Johnson",
+      studentId: "STU001",
+      class: "MATH201",
+      lastAttendance: "Present",
+      grade: "A-",
+      status: "active",
+    },
+    {
+      id: 2,
+      name: "Bob Smith",
+      studentId: "STU002",
+      class: "MATH301",
+      lastAttendance: "Absent",
+      grade: "B+",
+      status: "warning",
+    },
+    {
+      id: 3,
+      name: "Carol Davis",
+      studentId: "STU003",
+      class: "MATH201",
+      lastAttendance: "Present",
+      grade: "A",
+      status: "active",
+    },
+    {
+      id: 4,
+      name: "David Wilson",
+      studentId: "STU004",
+      class: "MATH250",
+      lastAttendance: "Present",
+      grade: "B",
+      status: "active",
+    },
+  ]
+
+  const activeTasks = tasks.filter((task) => !task.completed)
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <header className="border-b border-border bg-card">
+        <div className="flex h-16 items-center px-6">
+          <div className="flex items-center space-x-4">
+            <Link href="/" className="flex items-center space-x-2">
+              <GraduationCap className="h-6 w-6 text-primary" />
+              <span className="text-xl font-bold">EduManage</span>
+            </Link>
+            <Badge variant="secondary">Teacher Portal</Badge>
+          </div>
+
+          <div className="ml-auto flex items-center space-x-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Search students, classes..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-64 pl-10"
+              />
+            </div>
+
+            <NotificationDropdown />
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                  <Avatar className="h-8 w-8">
+                    <AvatarImage src="/placeholder.svg?height=32&width=32" alt="Teacher" />
+                    <AvatarFallback>TC</AvatarFallback>
+                  </Avatar>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-56" align="end" forceMount>
+                <DropdownMenuLabel className="font-normal">
+                  <div className="flex flex-col space-y-1">
+                    <p className="text-sm font-medium leading-none">Prof. Sarah Johnson</p>
+                    <p className="text-xs leading-none text-muted-foreground">Mathematics Department</p>
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem>
+                  <Settings className="mr-2 h-4 w-4" />
+                  <span>Settings</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem>
+                  <LogOut className="mr-2 h-4 w-4" />
+                  <span>Log out</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+      </header>
+
+      <div className="flex">
+        {/* Sidebar */}
+        <aside className="w-64 border-r border-border bg-card">
+          <nav className="space-y-2 p-4">
+            <Button variant="ghost" className="w-full justify-start bg-primary/10 text-primary">
+              <BookOpen className="mr-2 h-4 w-4" />
+              Dashboard
+            </Button>
+            <Link href="/teacher/my-classes">
+              <Button variant="ghost" className="w-full justify-start">
+                <Users className="mr-2 h-4 w-4" />
+                My Classes
+              </Button>
+            </Link>
+            <Button variant="ghost" className="w-full justify-start">
+              <FileText className="mr-2 h-4 w-4" />
+              Assignments
+            </Button>
+            <Button variant="ghost" className="w-full justify-start">
+              <CheckCircle className="mr-2 h-4 w-4" />
+              Attendance
+            </Button>
+            <Button variant="ghost" className="w-full justify-start">
+              <Calendar className="mr-2 h-4 w-4" />
+              Schedule
+            </Button>
+            <Button variant="ghost" className="w-full justify-start">
+              <Upload className="mr-2 h-4 w-4" />
+              Resources
+            </Button>
+            <Button variant="ghost" className="w-full justify-start">
+              <Settings className="mr-2 h-4 w-4" />
+              Settings
+            </Button>
+          </nav>
+        </aside>
+
+        {/* Main Content */}
+        <main className="flex-1 p-6">
+          <div className="space-y-6">
+            {/* Page Header */}
+            <div className="flex items-center justify-between">
+              <div>
+                <h1 className="text-3xl font-bold">Teacher Dashboard</h1>
+                <p className="text-muted-foreground">Welcome back, Prof. Johnson! Here's your teaching overview.</p>
+              </div>
+              <Button onClick={handleCreateAssignment}>
+                <Plus className="mr-2 h-4 w-4" />
+                Create Assignment
+              </Button>
+            </div>
+
+            {/* Stats Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              {teacherStats.map((stat, index) => (
+                <Card key={index}>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">{stat.title}</CardTitle>
+                    <stat.icon className={`h-4 w-4 ${stat.color}`} />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{stat.value}</div>
+                    <p className="text-xs text-muted-foreground">{stat.description}</p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+
+            {/* Main Content Tabs */}
+            <Tabs defaultValue="overview" className="space-y-4">
+              <TabsList>
+                <TabsTrigger value="overview">Overview</TabsTrigger>
+                <TabsTrigger value="classes">My Classes</TabsTrigger>
+                <TabsTrigger value="students">Students</TabsTrigger>
+                <TabsTrigger value="tasks">Tasks</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="overview" className="space-y-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  {/* My Classes Overview */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>My Classes</CardTitle>
+                      <CardDescription>Current semester classes and progress</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-4">
+                        {myClasses.map((classItem) => (
+                          <div key={classItem.id} className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <p className="text-sm font-medium">{classItem.name}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {classItem.students} students • {classItem.schedule}
+                                </p>
+                              </div>
+                              <Badge variant="outline">{classItem.code}</Badge>
+                            </div>
+                            <div className="space-y-1">
+                              <div className="flex justify-between text-xs">
+                                <span>Course Progress</span>
+                                <span>{classItem.progress}%</span>
+                              </div>
+                              <Progress value={classItem.progress} className="h-2" />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* Upcoming Tasks */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Upcoming Tasks</CardTitle>
+                      <CardDescription>Your pending tasks and deadlines</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-4">
+                        {activeTasks.map((task) => (
+                          <div key={task.id} className="flex items-center space-x-4">
+                            <div
+                              className={`w-2 h-2 rounded-full ${
+                                task.priority === "high"
+                                  ? "bg-red-500"
+                                  : task.priority === "medium"
+                                    ? "bg-yellow-500"
+                                    : "bg-green-500"
+                              }`}
+                            />
+                            <div className="flex-1 space-y-1">
+                              <p className="text-sm font-medium leading-none">{task.title}</p>
+                              <div className="flex items-center space-x-2">
+                                <Clock className="h-3 w-3 text-muted-foreground" />
+                                <p className="text-xs text-muted-foreground">{task.dueDate}</p>
+                              </div>
+                            </div>
+                            <Badge
+                              variant={
+                                task.priority === "high"
+                                  ? "destructive"
+                                  : task.priority === "medium"
+                                    ? "default"
+                                    : "secondary"
+                              }
+                            >
+                              {task.priority}
+                            </Badge>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="classes" className="space-y-4">
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <CardTitle>Class Management</CardTitle>
+                        <CardDescription>Manage your classes and course content</CardDescription>
+                      </div>
+                      <Button
+                        onClick={() =>
+                          addNotification({
+                            title: "Class Added",
+                            message: "New class has been added successfully",
+                            type: "success",
+                          })
+                        }
+                      >
+                        <Plus className="mr-2 h-4 w-4" />
+                        Add Class
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {myClasses.map((classItem) => (
+                        <Card key={classItem.id} className="hover:shadow-md transition-shadow">
+                          <CardHeader className="pb-3">
+                            <div className="flex items-center justify-between">
+                              <Badge variant="outline">{classItem.code}</Badge>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" size="sm">
+                                    <MoreHorizontal className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent>
+                                  <DropdownMenuItem>View Details</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => handleTakeAttendance(classItem.code)}>
+                                    Take Attendance
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem>Upload Resources</DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem>Edit Class</DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
+                            <CardTitle className="text-lg">{classItem.name}</CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <div className="space-y-2 text-sm text-muted-foreground">
+                              <div className="flex items-center">
+                                <Users className="mr-2 h-4 w-4" />
+                                {classItem.students} students
+                              </div>
+                              <div className="flex items-center">
+                                <Calendar className="mr-2 h-4 w-4" />
+                                {classItem.schedule}
+                              </div>
+                              <div className="flex items-center">
+                                <BookOpen className="mr-2 h-4 w-4" />
+                                {classItem.room}
+                              </div>
+                            </div>
+                            <div className="mt-4 space-y-2">
+                              <div className="flex justify-between text-xs">
+                                <span>Progress</span>
+                                <span>{classItem.progress}%</span>
+                              </div>
+                              <Progress value={classItem.progress} className="h-2" />
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="students" className="space-y-4">
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <CardTitle>Student Management</CardTitle>
+                        <CardDescription>View and manage your students</CardDescription>
+                      </div>
+                      <div className="flex space-x-2">
+                        <Button variant="outline">
+                          <Download className="mr-2 h-4 w-4" />
+                          Export
+                        </Button>
+                        <Button>
+                          <Plus className="mr-2 h-4 w-4" />
+                          Add Student
+                        </Button>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Student</TableHead>
+                          <TableHead>Student ID</TableHead>
+                          <TableHead>Class</TableHead>
+                          <TableHead>Last Attendance</TableHead>
+                          <TableHead>Current Grade</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {recentStudents.map((student) => (
+                          <TableRow key={student.id}>
+                            <TableCell>
+                              <div className="flex items-center space-x-3">
+                                <Avatar className="h-8 w-8">
+                                  <AvatarFallback>
+                                    {student.name
+                                      .split(" ")
+                                      .map((n) => n[0])
+                                      .join("")}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <span className="font-medium">{student.name}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell>{student.studentId}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline">{student.class}</Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant={student.lastAttendance === "Present" ? "default" : "destructive"}>
+                                {student.lastAttendance}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="secondary">{student.grade}</Badge>
+                            </TableCell>
+                            <TableCell>
+                              <div
+                                className={`w-2 h-2 rounded-full ${
+                                  student.status === "active" ? "bg-green-500" : "bg-yellow-500"
+                                }`}
+                              />
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" className="h-8 w-8 p-0">
+                                    <MoreHorizontal className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem>View Profile</DropdownMenuItem>
+                                  <DropdownMenuItem>Grade Assignment</DropdownMenuItem>
+                                  <DropdownMenuItem>Send Message</DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem>View Attendance</DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="tasks" className="space-y-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Pending Tasks</CardTitle>
+                      <CardDescription>Tasks that need your attention</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-4">
+                        {activeTasks
+                          .filter((task) => task.priority === "high" || task.priority === "medium")
+                          .map((task) => (
+                            <div key={task.id} className="flex items-center justify-between p-3 border rounded-lg">
+                              <div className="flex items-center space-x-3">
+                                <div
+                                  className={`w-3 h-3 rounded-full ${
+                                    task.priority === "high" ? "bg-red-500" : "bg-yellow-500"
+                                  }`}
+                                />
+                                <div>
+                                  <p className="text-sm font-medium">{task.title}</p>
+                                  <p className="text-xs text-muted-foreground">Due: {task.dueDate}</p>
+                                </div>
+                              </div>
+                              <Button size="sm" onClick={() => handleCompleteTask(task.id)}>
+                                Complete
+                              </Button>
+                            </div>
+                          ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Quick Actions</CardTitle>
+                      <CardDescription>Common teaching tasks</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid grid-cols-2 gap-4">
+                        <Button
+                          variant="outline"
+                          className="h-20 flex-col bg-transparent"
+                          onClick={() =>
+                            addNotification({
+                              title: "Attendance Session",
+                              message: "Attendance taking session started",
+                              type: "info",
+                            })
+                          }
+                        >
+                          <CheckCircle className="h-6 w-6 mb-2" />
+                          Take Attendance
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="h-20 flex-col bg-transparent"
+                          onClick={() =>
+                            addNotification({
+                              title: "Grading Started",
+                              message: "Assignment grading session started",
+                              type: "info",
+                            })
+                          }
+                        >
+                          <FileText className="h-6 w-6 mb-2" />
+                          Grade Assignment
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="h-20 flex-col bg-transparent"
+                          onClick={() =>
+                            addNotification({
+                              title: "Resource Uploaded",
+                              message: "New resource has been uploaded successfully",
+                              type: "success",
+                            })
+                          }
+                        >
+                          <Upload className="h-6 w-6 mb-2" />
+                          Upload Resource
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="h-20 flex-col bg-transparent"
+                          onClick={() =>
+                            addNotification({
+                              title: "Class Scheduled",
+                              message: "New class has been scheduled successfully",
+                              type: "success",
+                            })
+                          }
+                        >
+                          <Calendar className="h-6 w-6 mb-2" />
+                          Schedule Class
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+              </TabsContent>
+            </Tabs>
+          </div>
+        </main>
+      </div>
+    </div>
+  )
+}
