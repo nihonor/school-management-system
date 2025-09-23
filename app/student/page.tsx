@@ -96,12 +96,39 @@ export default function StudentDashboard() {
     }
   }
 
-  const handleDownloadTranscript = () => {
-    addNotification({
-      title: "Transcript Downloaded",
-      message: "Your official transcript has been downloaded",
-      type: "success",
-    })
+  const handleDownloadTranscript = async () => {
+    try {
+      const res = await fetch("/api/student/transcript", { method: "GET" })
+      if (!res.ok) throw new Error(`Failed with status ${res.status}`)
+
+      const blob = await res.blob()
+      const url = window.URL.createObjectURL(blob)
+
+      // Try to get filename from header, fallback to default
+      const disposition = res.headers.get("content-disposition") || ""
+      const match = disposition.match(/filename=([^;]+)/i)
+      const filename = match ? match[1] : `transcript_${Date.now()}.csv`
+
+      const a = document.createElement("a")
+      a.href = url
+      a.download = filename
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      window.URL.revokeObjectURL(url)
+
+      addNotification({
+        title: "Transcript Downloaded",
+        message: "Your official transcript has been downloaded",
+        type: "success",
+      })
+    } catch (err: any) {
+      addNotification({
+        title: "Download Failed",
+        message: err?.message || "Unable to download transcript. Please try again.",
+        type: "error",
+      })
+    }
   }
 
   const handlePayFees = () => {

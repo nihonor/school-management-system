@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import {
   DropdownMenu,
@@ -15,6 +16,16 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader as UIDialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogTrigger,
+  DialogClose,
+} from "@/components/ui/dialog"
 import {
   Users,
   GraduationCap,
@@ -35,8 +46,19 @@ import Link from "next/link"
 
 export default function MyClasses() {
   const [searchQuery, setSearchQuery] = useState("")
+  const [addClassOpen, setAddClassOpen] = useState(false)
+  const [newClass, setNewClass] = useState({
+    name: "",
+    code: "",
+    students: 0,
+    schedule: "",
+    room: "",
+    progress: 0,
+    semester: "",
+    nextClass: "",
+  })
 
-  const myClasses = [
+  const [myClasses, setMyClasses] = useState([
     {
       id: 1,
       name: "Mathematics - Algebra II",
@@ -70,7 +92,29 @@ export default function MyClasses() {
       semester: "Fall 2024",
       nextClass: "Wednesday 2:00 PM",
     },
-  ]
+  ])
+
+  const handleAddClass = () => {
+    if (!newClass.name || !newClass.code) {
+      // Minimal inline validation; could use a toast/notification if available
+      alert("Please provide at least Class Name and Class Code")
+      return
+    }
+    const toAdd = {
+      id: Date.now(),
+      name: newClass.name,
+      code: newClass.code,
+      students: Number(newClass.students) || 0,
+      schedule: newClass.schedule || "TBD",
+      room: newClass.room || "TBD",
+      progress: Number(newClass.progress) || 0,
+      semester: newClass.semester || "TBD",
+      nextClass: newClass.nextClass || "TBD",
+    }
+    setMyClasses((prev) => [toAdd, ...prev])
+    setAddClassOpen(false)
+    setNewClass({ name: "", code: "", students: 0, schedule: "", room: "", progress: 0, semester: "", nextClass: "" })
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -187,10 +231,105 @@ export default function MyClasses() {
                 <h1 className="text-3xl font-bold">My Classes</h1>
                 <p className="text-muted-foreground">Manage your classes and course content</p>
               </div>
-              <Button>
-                <Plus className="mr-2 h-4 w-4" />
-                Add Class
-              </Button>
+              <Dialog open={addClassOpen} onOpenChange={setAddClassOpen}>
+                <DialogTrigger asChild>
+                  <Button onClick={() => setAddClassOpen(true)}>
+                    <Plus className="mr-2 h-4 w-4" />
+                    Add Class
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <UIDialogHeader>
+                    <DialogTitle>Add New Class</DialogTitle>
+                    <DialogDescription>Fill in the details below to add a new class.</DialogDescription>
+                  </UIDialogHeader>
+                  <div className="space-y-4 py-2">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="class-name">Class Name</Label>
+                        <Input
+                          id="class-name"
+                          placeholder="e.g., Mathematics - Algebra II"
+                          value={newClass.name}
+                          onChange={(e) => setNewClass({ ...newClass, name: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="class-code">Class Code</Label>
+                        <Input
+                          id="class-code"
+                          placeholder="e.g., MATH201"
+                          value={newClass.code}
+                          onChange={(e) => setNewClass({ ...newClass, code: e.target.value.toUpperCase() })}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="schedule">Schedule</Label>
+                        <Input
+                          id="schedule"
+                          placeholder="e.g., Mon, Wed, Fri - 9:00 AM"
+                          value={newClass.schedule}
+                          onChange={(e) => setNewClass({ ...newClass, schedule: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="room">Room</Label>
+                        <Input
+                          id="room"
+                          placeholder="e.g., Room 204"
+                          value={newClass.room}
+                          onChange={(e) => setNewClass({ ...newClass, room: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="students">Students</Label>
+                        <Input
+                          id="students"
+                          type="number"
+                          min={0}
+                          value={newClass.students}
+                          onChange={(e) => setNewClass({ ...newClass, students: Number(e.target.value) })}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="progress">Progress (%)</Label>
+                        <Input
+                          id="progress"
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={newClass.progress}
+                          onChange={(e) => setNewClass({ ...newClass, progress: Math.min(100, Math.max(0, Number(e.target.value))) })}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="semester">Semester</Label>
+                        <Input
+                          id="semester"
+                          placeholder="e.g., Fall 2024"
+                          value={newClass.semester}
+                          onChange={(e) => setNewClass({ ...newClass, semester: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="next-class">Next Class</Label>
+                        <Input
+                          id="next-class"
+                          placeholder="e.g., Tomorrow 9:00 AM"
+                          value={newClass.nextClass}
+                          onChange={(e) => setNewClass({ ...newClass, nextClass: e.target.value })}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <DialogClose asChild>
+                      <Button variant="outline">Cancel</Button>
+                    </DialogClose>
+                    <Button onClick={handleAddClass}>Save</Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             </div>
 
             {/* Classes Grid */}

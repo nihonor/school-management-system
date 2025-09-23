@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -17,17 +18,23 @@ import { formatDistanceToNow } from "date-fns"
 export function NotificationDropdown() {
   const { notifications, markAsRead, clearAll, unreadCount } = useNotificationStore()
   const unread = unreadCount()
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className="relative">
           <Bell className="h-4 w-4" />
-          {unread > 0 && (
+          {mounted && unread > 0 && (
             <Badge
               variant="destructive"
               className="absolute -top-1 -right-1 h-5 w-5 rounded-full p-0 text-xs flex items-center justify-center"
             >
+              {/* Avoid hydration mismatch by only rendering on client */}
               {unread}
             </Badge>
           )}
@@ -36,14 +43,14 @@ export function NotificationDropdown() {
       <DropdownMenuContent className="w-80" align="end" forceMount>
         <DropdownMenuLabel className="flex items-center justify-between">
           <span>Notifications</span>
-          {notifications.length > 0 && (
+          {mounted && notifications.length > 0 && (
             <Button variant="ghost" size="sm" onClick={clearAll}>
               <X className="h-4 w-4" />
             </Button>
           )}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {notifications.length === 0 ? (
+        {mounted && notifications.length === 0 ? (
           <DropdownMenuItem disabled>
             <div className="text-center py-4">
               <Bell className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
@@ -51,7 +58,7 @@ export function NotificationDropdown() {
             </div>
           </DropdownMenuItem>
         ) : (
-          notifications.slice(0, 5).map((notification) => (
+          mounted && notifications.slice(0, 5).map((notification) => (
             <DropdownMenuItem
               key={notification.id}
               className={`flex flex-col items-start p-4 ${!notification.read ? "bg-muted/50" : ""}`}
@@ -70,7 +77,7 @@ export function NotificationDropdown() {
             </DropdownMenuItem>
           ))
         )}
-        {notifications.length > 5 && (
+        {mounted && notifications.length > 5 && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem className="text-center">

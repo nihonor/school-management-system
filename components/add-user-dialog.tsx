@@ -1,9 +1,9 @@
-"use client"
+"use client";
 
-import type React from "react"
+import type React from "react";
 
-import { useState } from "react"
-import { Button } from "@/components/ui/button"
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -12,49 +12,88 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useUserStore, useNotificationStore } from "@/lib/store"
-import { UserPlus } from "lucide-react"
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useUserStore, useNotificationStore } from "@/lib/store";
+import { api } from "@/lib/api";
+import { UserPlus } from "lucide-react";
 
 export function AddUserDialog() {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
     role: "",
     department: "",
-  })
+  });
 
-  const addUser = useUserStore((state) => state.addUser)
-  const addNotification = useNotificationStore((state) => state.addNotification)
+  const addUser = useUserStore((state) => state.addUser);
+  const addNotification = useNotificationStore(
+    (state) => state.addNotification
+  );
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
 
-    if (!formData.name || !formData.email || !formData.role || !formData.department) {
-      return
+    if (
+      !formData.name ||
+      !formData.email ||
+      !formData.role ||
+      !formData.department
+    ) {
+      return;
     }
 
-    addUser({
-      ...formData,
-      role: formData.role as any,
-      status: "Pending",
-      joinDate: new Date().toISOString().split("T")[0],
-      lastLogin: "Never",
-    })
+    try {
+      const created = await api.createUser({
+        name: formData.name,
+        email: formData.email,
+        role: formData.role,
+        department: formData.department,
+      });
 
-    addNotification({
-      title: "User Added",
-      message: `${formData.name} has been added to the system`,
-      type: "success",
-    })
+      addUser({
+        ...formData,
+        role: formData.role as any,
+        status: "Pending",
+        joinDate: new Date().toISOString().split("T")[0],
+        lastLogin: "Never",
+      });
 
-    setFormData({ name: "", email: "", role: "", department: "" })
-    setOpen(false)
-  }
+      addNotification({
+        title: "User Added",
+        message: `${formData.name} has been added (ID: ${
+          created?.id ?? "local"
+        })`,
+        type: "success",
+      });
+    } catch (err: any) {
+      addNotification({
+        title: "Backend Unavailable",
+        message: `Saved locally. Error: ${err?.message ?? "unknown"}`,
+        type: "warning",
+      });
+      // Fallback to local-only add
+      addUser({
+        ...formData,
+        role: formData.role as any,
+        status: "Pending",
+        joinDate: new Date().toISOString().split("T")[0],
+        lastLogin: "Never",
+      });
+    }
+
+    setFormData({ name: "", email: "", role: "", department: "" });
+    setOpen(false);
+  };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -67,7 +106,9 @@ export function AddUserDialog() {
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>Add New User</DialogTitle>
-          <DialogDescription>Create a new user account for the school management system.</DialogDescription>
+          <DialogDescription>
+            Create a new user account for the school management system.
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit}>
           <div className="grid gap-4 py-4">
@@ -78,7 +119,9 @@ export function AddUserDialog() {
               <Input
                 id="name"
                 value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, name: e.target.value })
+                }
                 className="col-span-3"
                 required
               />
@@ -91,7 +134,9 @@ export function AddUserDialog() {
                 id="email"
                 type="email"
                 value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, email: e.target.value })
+                }
                 className="col-span-3"
                 required
               />
@@ -100,7 +145,12 @@ export function AddUserDialog() {
               <Label htmlFor="role" className="text-right">
                 Role
               </Label>
-              <Select value={formData.role} onValueChange={(value) => setFormData({ ...formData, role: value })}>
+              <Select
+                value={formData.role}
+                onValueChange={(value) =>
+                  setFormData({ ...formData, role: value })
+                }
+              >
                 <SelectTrigger className="col-span-3">
                   <SelectValue placeholder="Select role" />
                 </SelectTrigger>
@@ -120,7 +170,9 @@ export function AddUserDialog() {
               <Input
                 id="department"
                 value={formData.department}
-                onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, department: e.target.value })
+                }
                 className="col-span-3"
                 required
               />
@@ -132,5 +184,5 @@ export function AddUserDialog() {
         </form>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

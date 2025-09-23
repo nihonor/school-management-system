@@ -1,11 +1,18 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,10 +20,27 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Progress } from "@/components/ui/progress"
+} from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Progress } from "@/components/ui/progress";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogTrigger,
+  DialogClose,
+} from "@/components/ui/dialog";
 import {
   Users,
   GraduationCap,
@@ -32,13 +56,23 @@ import {
   Clock,
   Upload,
   Download,
-} from "lucide-react"
-import Link from "next/link"
-import { useNotificationStore } from "@/lib/store"
-import { NotificationDropdown } from "@/components/notification-dropdown"
+} from "lucide-react";
+import Link from "next/link";
+import { useNotificationStore } from "@/lib/store";
+import { api } from "@/lib/api";
+import { NotificationDropdown } from "@/components/notification-dropdown";
 
 export default function TeacherDashboard() {
-  const [searchQuery, setSearchQuery] = useState("")
+  const [searchQuery, setSearchQuery] = useState("");
+  const [addClassOpen, setAddClassOpen] = useState(false);
+  const [newClass, setNewClass] = useState({
+    name: "",
+    code: "",
+    students: 0,
+    schedule: "",
+    room: "",
+    progress: 0,
+  });
   const [tasks, setTasks] = useState([
     {
       id: 1,
@@ -72,38 +106,56 @@ export default function TeacherDashboard() {
       type: "meeting",
       completed: false,
     },
-  ])
+  ]);
 
-  const addNotification = useNotificationStore((state) => state.addNotification)
+  const addNotification = useNotificationStore(
+    (state) => state.addNotification
+  );
 
   const handleCompleteTask = (taskId: number) => {
-    setTasks((prev) => prev.map((task) => (task.id === taskId ? { ...task, completed: true } : task)))
+    setTasks((prev) =>
+      prev.map((task) =>
+        task.id === taskId ? { ...task, completed: true } : task
+      )
+    );
 
-    const task = tasks.find((t) => t.id === taskId)
+    const task = tasks.find((t) => t.id === taskId);
     if (task) {
       addNotification({
         title: "Task Completed",
         message: `"${task.title}" has been marked as completed`,
         type: "success",
-      })
+      });
     }
-  }
+  };
 
   const handleTakeAttendance = (classCode: string) => {
     addNotification({
       title: "Attendance Started",
       message: `Attendance session started for ${classCode}`,
       type: "info",
-    })
-  }
+    });
+  };
 
-  const handleCreateAssignment = () => {
-    addNotification({
-      title: "Assignment Created",
-      message: "New assignment has been created successfully",
-      type: "success",
-    })
-  }
+  const handleCreateAssignment = async () => {
+    try {
+      await api.createAssignment({
+        title: "New Assignment",
+        course: "MATH201",
+      });
+      addNotification({
+        title: "Assignment Created",
+        message: "New assignment has been created successfully",
+        type: "success",
+      });
+    } catch (err: any) {
+      addNotification({
+        title: "Assignment Created (Local)",
+        message: `Backend not reachable. ${err?.message ?? ""}`,
+        type: "info",
+      });
+    }
+  };
 
   const teacherStats = [
     {
@@ -122,7 +174,9 @@ export default function TeacherDashboard() {
     },
     {
       title: "Assignments",
-      value: tasks.filter((t) => t.type === "grading" && !t.completed).length.toString(),
+      value: tasks
+        .filter((t) => t.type === "grading" && !t.completed)
+        .length.toString(),
       description: "Pending grading",
       icon: FileText,
       color: "text-orange-600",
@@ -134,9 +188,9 @@ export default function TeacherDashboard() {
       icon: CheckCircle,
       color: "text-purple-600",
     },
-  ]
+  ];
 
-  const myClasses = [
+  const [myClasses, setMyClasses] = useState([
     {
       id: 1,
       name: "Mathematics - Algebra II",
@@ -164,7 +218,35 @@ export default function TeacherDashboard() {
       room: "Room 206",
       progress: 45,
     },
-  ]
+  ]);
+
+  const handleAddClass = () => {
+    if (!newClass.name || !newClass.code) {
+      addNotification({
+        title: "Missing Information",
+        message: "Please provide at least Class Name and Code.",
+        type: "error",
+      });
+      return;
+    }
+    const toAdd = {
+      id: Date.now(),
+      name: newClass.name,
+      code: newClass.code,
+      students: Number(newClass.students) || 0,
+      schedule: newClass.schedule || "TBD",
+      room: newClass.room || "TBD",
+      progress: Number(newClass.progress) || 0,
+    };
+    setMyClasses((prev) => [toAdd, ...prev]);
+    setAddClassOpen(false);
+    setNewClass({ name: "", code: "", students: 0, schedule: "", room: "", progress: 0 });
+    addNotification({
+      title: "Class Added",
+      message: `Class ${toAdd.code} - ${toAdd.name} has been added`,
+      type: "success",
+    });
+  };
 
   const recentStudents = [
     {
@@ -203,9 +285,9 @@ export default function TeacherDashboard() {
       grade: "B",
       status: "active",
     },
-  ]
+  ];
 
-  const activeTasks = tasks.filter((task) => !task.completed)
+  const activeTasks = tasks.filter((task) => !task.completed);
 
   return (
     <div className="min-h-screen bg-background">
@@ -235,9 +317,15 @@ export default function TeacherDashboard() {
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                <Button
+                  variant="ghost"
+                  className="relative h-8 w-8 rounded-full"
+                >
                   <Avatar className="h-8 w-8">
-                    <AvatarImage src="/placeholder.svg?height=32&width=32" alt="Teacher" />
+                    <AvatarImage
+                      src="/placeholder.svg?height=32&width=32"
+                      alt="Teacher"
+                    />
                     <AvatarFallback>TC</AvatarFallback>
                   </Avatar>
                 </Button>
@@ -245,8 +333,12 @@ export default function TeacherDashboard() {
               <DropdownMenuContent className="w-56" align="end" forceMount>
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium leading-none">Prof. Sarah Johnson</p>
-                    <p className="text-xs leading-none text-muted-foreground">Mathematics Department</p>
+                    <p className="text-sm font-medium leading-none">
+                      Prof. Sarah Johnson
+                    </p>
+                    <p className="text-xs leading-none text-muted-foreground">
+                      Mathematics Department
+                    </p>
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
@@ -268,7 +360,10 @@ export default function TeacherDashboard() {
         {/* Sidebar */}
         <aside className="w-64 border-r border-border bg-card">
           <nav className="space-y-2 p-4">
-            <Button variant="ghost" className="w-full justify-start bg-primary/10 text-primary">
+            <Button
+              variant="ghost"
+              className="w-full justify-start bg-primary/10 text-primary"
+            >
               <BookOpen className="mr-2 h-4 w-4" />
               Dashboard
             </Button>
@@ -308,7 +403,9 @@ export default function TeacherDashboard() {
             <div className="flex items-center justify-between">
               <div>
                 <h1 className="text-3xl font-bold">Teacher Dashboard</h1>
-                <p className="text-muted-foreground">Welcome back, Prof. Johnson! Here's your teaching overview.</p>
+                <p className="text-muted-foreground">
+                  Welcome back, Prof. Johnson! Here's your teaching overview.
+                </p>
               </div>
               <Button onClick={handleCreateAssignment}>
                 <Plus className="mr-2 h-4 w-4" />
@@ -321,12 +418,16 @@ export default function TeacherDashboard() {
               {teacherStats.map((stat, index) => (
                 <Card key={index}>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">{stat.title}</CardTitle>
+                    <CardTitle className="text-sm font-medium">
+                      {stat.title}
+                    </CardTitle>
                     <stat.icon className={`h-4 w-4 ${stat.color}`} />
                   </CardHeader>
                   <CardContent>
                     <div className="text-2xl font-bold">{stat.value}</div>
-                    <p className="text-xs text-muted-foreground">{stat.description}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {stat.description}
+                    </p>
                   </CardContent>
                 </Card>
               ))}
@@ -347,7 +448,9 @@ export default function TeacherDashboard() {
                   <Card>
                     <CardHeader>
                       <CardTitle>My Classes</CardTitle>
-                      <CardDescription>Current semester classes and progress</CardDescription>
+                      <CardDescription>
+                        Current semester classes and progress
+                      </CardDescription>
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-4">
@@ -355,9 +458,12 @@ export default function TeacherDashboard() {
                           <div key={classItem.id} className="space-y-2">
                             <div className="flex items-center justify-between">
                               <div>
-                                <p className="text-sm font-medium">{classItem.name}</p>
+                                <p className="text-sm font-medium">
+                                  {classItem.name}
+                                </p>
                                 <p className="text-xs text-muted-foreground">
-                                  {classItem.students} students • {classItem.schedule}
+                                  {classItem.students} students •{" "}
+                                  {classItem.schedule}
                                 </p>
                               </div>
                               <Badge variant="outline">{classItem.code}</Badge>
@@ -367,7 +473,10 @@ export default function TeacherDashboard() {
                                 <span>Course Progress</span>
                                 <span>{classItem.progress}%</span>
                               </div>
-                              <Progress value={classItem.progress} className="h-2" />
+                              <Progress
+                                value={classItem.progress}
+                                className="h-2"
+                              />
                             </div>
                           </div>
                         ))}
@@ -379,26 +488,35 @@ export default function TeacherDashboard() {
                   <Card>
                     <CardHeader>
                       <CardTitle>Upcoming Tasks</CardTitle>
-                      <CardDescription>Your pending tasks and deadlines</CardDescription>
+                      <CardDescription>
+                        Your pending tasks and deadlines
+                      </CardDescription>
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-4">
                         {activeTasks.map((task) => (
-                          <div key={task.id} className="flex items-center space-x-4">
+                          <div
+                            key={task.id}
+                            className="flex items-center space-x-4"
+                          >
                             <div
                               className={`w-2 h-2 rounded-full ${
                                 task.priority === "high"
                                   ? "bg-red-500"
                                   : task.priority === "medium"
-                                    ? "bg-yellow-500"
-                                    : "bg-green-500"
+                                  ? "bg-yellow-500"
+                                  : "bg-green-500"
                               }`}
                             />
                             <div className="flex-1 space-y-1">
-                              <p className="text-sm font-medium leading-none">{task.title}</p>
+                              <p className="text-sm font-medium leading-none">
+                                {task.title}
+                              </p>
                               <div className="flex items-center space-x-2">
                                 <Clock className="h-3 w-3 text-muted-foreground" />
-                                <p className="text-xs text-muted-foreground">{task.dueDate}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {task.dueDate}
+                                </p>
                               </div>
                             </div>
                             <Badge
@@ -406,8 +524,8 @@ export default function TeacherDashboard() {
                                 task.priority === "high"
                                   ? "destructive"
                                   : task.priority === "medium"
-                                    ? "default"
-                                    : "secondary"
+                                  ? "default"
+                                  : "secondary"
                               }
                             >
                               {task.priority}
@@ -426,26 +544,102 @@ export default function TeacherDashboard() {
                     <div className="flex items-center justify-between">
                       <div>
                         <CardTitle>Class Management</CardTitle>
-                        <CardDescription>Manage your classes and course content</CardDescription>
+                        <CardDescription>
+                          Manage your classes and course content
+                        </CardDescription>
                       </div>
-                      <Button
-                        onClick={() =>
-                          addNotification({
-                            title: "Class Added",
-                            message: "New class has been added successfully",
-                            type: "success",
-                          })
-                        }
-                      >
-                        <Plus className="mr-2 h-4 w-4" />
-                        Add Class
-                      </Button>
+                      <Dialog open={addClassOpen} onOpenChange={setAddClassOpen}>
+                        <DialogTrigger asChild>
+                          <Button onClick={() => setAddClassOpen(true)}>
+                            <Plus className="mr-2 h-4 w-4" />
+                            Add Class
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                          <DialogHeader>
+                            <DialogTitle>Add New Class</DialogTitle>
+                            <DialogDescription>
+                              Fill in the details below to add a new class to your schedule.
+                            </DialogDescription>
+                          </DialogHeader>
+                          <div className="space-y-4 py-2">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              <div className="space-y-2">
+                                <Label htmlFor="class-name">Class Name</Label>
+                                <Input
+                                  id="class-name"
+                                  placeholder="e.g., Mathematics - Algebra II"
+                                  value={newClass.name}
+                                  onChange={(e) => setNewClass({ ...newClass, name: e.target.value })}
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label htmlFor="class-code">Class Code</Label>
+                                <Input
+                                  id="class-code"
+                                  placeholder="e.g., MATH201"
+                                  value={newClass.code}
+                                  onChange={(e) => setNewClass({ ...newClass, code: e.target.value.toUpperCase() })}
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label htmlFor="schedule">Schedule</Label>
+                                <Input
+                                  id="schedule"
+                                  placeholder="e.g., Mon, Wed, Fri - 9:00 AM"
+                                  value={newClass.schedule}
+                                  onChange={(e) => setNewClass({ ...newClass, schedule: e.target.value })}
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label htmlFor="room">Room</Label>
+                                <Input
+                                  id="room"
+                                  placeholder="e.g., Room 204"
+                                  value={newClass.room}
+                                  onChange={(e) => setNewClass({ ...newClass, room: e.target.value })}
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label htmlFor="students">Students</Label>
+                                <Input
+                                  id="students"
+                                  type="number"
+                                  min={0}
+                                  value={newClass.students}
+                                  onChange={(e) => setNewClass({ ...newClass, students: Number(e.target.value) })}
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label htmlFor="progress">Progress (%)</Label>
+                                <Input
+                                  id="progress"
+                                  type="number"
+                                  min={0}
+                                  max={100}
+                                  value={newClass.progress}
+                                  onChange={(e) => setNewClass({ ...newClass, progress: Math.min(100, Math.max(0, Number(e.target.value))) })}
+                                />
+                              </div>
+                            </div>
+                          </div>
+                          <DialogFooter>
+                            <DialogClose asChild>
+                              <Button variant="outline">Cancel</Button>
+                            </DialogClose>
+                            <Button onClick={handleAddClass}>Save</Button>
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
                     </div>
                   </CardHeader>
                   <CardContent>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       {myClasses.map((classItem) => (
-                        <Card key={classItem.id} className="hover:shadow-md transition-shadow">
+                        <Card
+                          key={classItem.id}
+                          className="hover:shadow-md transition-shadow"
+                        >
                           <CardHeader className="pb-3">
                             <div className="flex items-center justify-between">
                               <Badge variant="outline">{classItem.code}</Badge>
@@ -456,17 +650,29 @@ export default function TeacherDashboard() {
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent>
-                                  <DropdownMenuItem>View Details</DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => handleTakeAttendance(classItem.code)}>
+                                  <DropdownMenuItem>
+                                    View Details
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      handleTakeAttendance(classItem.code)
+                                    }
+                                  >
                                     Take Attendance
                                   </DropdownMenuItem>
-                                  <DropdownMenuItem>Upload Resources</DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    Upload Resources
+                                  </DropdownMenuItem>
                                   <DropdownMenuSeparator />
-                                  <DropdownMenuItem>Edit Class</DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    Edit Class
+                                  </DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </div>
-                            <CardTitle className="text-lg">{classItem.name}</CardTitle>
+                            <CardTitle className="text-lg">
+                              {classItem.name}
+                            </CardTitle>
                           </CardHeader>
                           <CardContent>
                             <div className="space-y-2 text-sm text-muted-foreground">
@@ -488,7 +694,10 @@ export default function TeacherDashboard() {
                                 <span>Progress</span>
                                 <span>{classItem.progress}%</span>
                               </div>
-                              <Progress value={classItem.progress} className="h-2" />
+                              <Progress
+                                value={classItem.progress}
+                                className="h-2"
+                              />
                             </div>
                           </CardContent>
                         </Card>
@@ -504,7 +713,9 @@ export default function TeacherDashboard() {
                     <div className="flex items-center justify-between">
                       <div>
                         <CardTitle>Student Management</CardTitle>
-                        <CardDescription>View and manage your students</CardDescription>
+                        <CardDescription>
+                          View and manage your students
+                        </CardDescription>
                       </div>
                       <div className="flex space-x-2">
                         <Button variant="outline">
@@ -544,7 +755,9 @@ export default function TeacherDashboard() {
                                       .join("")}
                                   </AvatarFallback>
                                 </Avatar>
-                                <span className="font-medium">{student.name}</span>
+                                <span className="font-medium">
+                                  {student.name}
+                                </span>
                               </div>
                             </TableCell>
                             <TableCell>{student.studentId}</TableCell>
@@ -552,7 +765,13 @@ export default function TeacherDashboard() {
                               <Badge variant="outline">{student.class}</Badge>
                             </TableCell>
                             <TableCell>
-                              <Badge variant={student.lastAttendance === "Present" ? "default" : "destructive"}>
+                              <Badge
+                                variant={
+                                  student.lastAttendance === "Present"
+                                    ? "default"
+                                    : "destructive"
+                                }
+                              >
                                 {student.lastAttendance}
                               </Badge>
                             </TableCell>
@@ -562,23 +781,36 @@ export default function TeacherDashboard() {
                             <TableCell>
                               <div
                                 className={`w-2 h-2 rounded-full ${
-                                  student.status === "active" ? "bg-green-500" : "bg-yellow-500"
+                                  student.status === "active"
+                                    ? "bg-green-500"
+                                    : "bg-yellow-500"
                                 }`}
                               />
                             </TableCell>
                             <TableCell className="text-right">
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" className="h-8 w-8 p-0">
+                                  <Button
+                                    variant="ghost"
+                                    className="h-8 w-8 p-0"
+                                  >
                                     <MoreHorizontal className="h-4 w-4" />
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                  <DropdownMenuItem>View Profile</DropdownMenuItem>
-                                  <DropdownMenuItem>Grade Assignment</DropdownMenuItem>
-                                  <DropdownMenuItem>Send Message</DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    View Profile
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    Grade Assignment
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    Send Message
+                                  </DropdownMenuItem>
                                   <DropdownMenuSeparator />
-                                  <DropdownMenuItem>View Attendance</DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    View Attendance
+                                  </DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </TableCell>
@@ -595,26 +827,44 @@ export default function TeacherDashboard() {
                   <Card>
                     <CardHeader>
                       <CardTitle>Pending Tasks</CardTitle>
-                      <CardDescription>Tasks that need your attention</CardDescription>
+                      <CardDescription>
+                        Tasks that need your attention
+                      </CardDescription>
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-4">
                         {activeTasks
-                          .filter((task) => task.priority === "high" || task.priority === "medium")
+                          .filter(
+                            (task) =>
+                              task.priority === "high" ||
+                              task.priority === "medium"
+                          )
                           .map((task) => (
-                            <div key={task.id} className="flex items-center justify-between p-3 border rounded-lg">
+                            <div
+                              key={task.id}
+                              className="flex items-center justify-between p-3 border rounded-lg"
+                            >
                               <div className="flex items-center space-x-3">
                                 <div
                                   className={`w-3 h-3 rounded-full ${
-                                    task.priority === "high" ? "bg-red-500" : "bg-yellow-500"
+                                    task.priority === "high"
+                                      ? "bg-red-500"
+                                      : "bg-yellow-500"
                                   }`}
                                 />
                                 <div>
-                                  <p className="text-sm font-medium">{task.title}</p>
-                                  <p className="text-xs text-muted-foreground">Due: {task.dueDate}</p>
+                                  <p className="text-sm font-medium">
+                                    {task.title}
+                                  </p>
+                                  <p className="text-xs text-muted-foreground">
+                                    Due: {task.dueDate}
+                                  </p>
                                 </div>
                               </div>
-                              <Button size="sm" onClick={() => handleCompleteTask(task.id)}>
+                              <Button
+                                size="sm"
+                                onClick={() => handleCompleteTask(task.id)}
+                              >
                                 Complete
                               </Button>
                             </div>
@@ -664,7 +914,8 @@ export default function TeacherDashboard() {
                           onClick={() =>
                             addNotification({
                               title: "Resource Uploaded",
-                              message: "New resource has been uploaded successfully",
+                              message:
+                                "New resource has been uploaded successfully",
                               type: "success",
                             })
                           }
@@ -678,7 +929,8 @@ export default function TeacherDashboard() {
                           onClick={() =>
                             addNotification({
                               title: "Class Scheduled",
-                              message: "New class has been scheduled successfully",
+                              message:
+                                "New class has been scheduled successfully",
                               type: "success",
                             })
                           }
@@ -696,5 +948,5 @@ export default function TeacherDashboard() {
         </main>
       </div>
     </div>
-  )
+  );
 }
