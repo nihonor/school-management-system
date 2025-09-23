@@ -289,30 +289,42 @@ export default function FinanceDashboard() {
               <TrendingUp className="mr-2 h-4 w-4" />
               Dashboard
             </Button>
-            <Button variant="ghost" className="w-full justify-start">
-              <CreditCard className="mr-2 h-4 w-4" />
-              Transactions
-            </Button>
-            <Button variant="ghost" className="w-full justify-start">
-              <AlertCircle className="mr-2 h-4 w-4" />
-              Outstanding Fees
-            </Button>
-            <Button variant="ghost" className="w-full justify-start">
-              <DollarSign className="mr-2 h-4 w-4" />
-              Fee Structure
-            </Button>
-            <Button variant="ghost" className="w-full justify-start">
-              <Receipt className="mr-2 h-4 w-4" />
-              Invoices
-            </Button>
-            <Button variant="ghost" className="w-full justify-start">
-              <FileText className="mr-2 h-4 w-4" />
-              Reports
-            </Button>
-            <Button variant="ghost" className="w-full justify-start">
-              <Settings className="mr-2 h-4 w-4" />
-              Settings
-            </Button>
+            <Link href="/finance/transactions">
+              <Button variant="ghost" className="w-full justify-start">
+                <CreditCard className="mr-2 h-4 w-4" />
+                Transactions
+              </Button>
+            </Link>
+            <Link href="/finance/outstanding">
+              <Button variant="ghost" className="w-full justify-start">
+                <AlertCircle className="mr-2 h-4 w-4" />
+                Outstanding Fees
+              </Button>
+            </Link>
+            <Link href="/finance/fee-structure">
+              <Button variant="ghost" className="w-full justify-start">
+                <DollarSign className="mr-2 h-4 w-4" />
+                Fee Structure
+              </Button>
+            </Link>
+            <Link href="/finance/invoices">
+              <Button variant="ghost" className="w-full justify-start">
+                <Receipt className="mr-2 h-4 w-4" />
+                Invoices
+              </Button>
+            </Link>
+            <Link href="/finance/reports">
+              <Button variant="ghost" className="w-full justify-start">
+                <FileText className="mr-2 h-4 w-4" />
+                Reports
+              </Button>
+            </Link>
+            <Link href="/finance/settings">
+              <Button variant="ghost" className="w-full justify-start">
+                <Settings className="mr-2 h-4 w-4" />
+                Settings
+              </Button>
+            </Link>
           </nav>
         </aside>
 

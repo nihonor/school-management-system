@@ -18,6 +18,15 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Progress } from "@/components/ui/progress"
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader as UIDialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogClose,
+} from "@/components/ui/dialog"
+import {
   GraduationCap,
   BookOpen,
   Calendar,
@@ -36,10 +45,13 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useNotificationStore } from "@/lib/store"
+import { API_BASE_URL } from "@/lib/api"
 import { NotificationDropdown } from "@/components/notification-dropdown"
 
 export default function StudentDashboard() {
   const [searchQuery, setSearchQuery] = useState("")
+  const [assignmentOpen, setAssignmentOpen] = useState(false)
+  const [selectedAssignment, setSelectedAssignment] = useState<any | null>(null)
   const [assignments, setAssignments] = useState([
     {
       id: 1,
@@ -94,11 +106,22 @@ export default function StudentDashboard() {
         type: "success",
       })
     }
+
+  }
+
+  const handleOpenAssignment = (assignment: any) => {
+    setSelectedAssignment(assignment)
+    setAssignmentOpen(true)
+    addNotification({
+      title: "Assignment",
+      message: `Opening details for "${assignment.title}"`,
+      type: "info",
+    })
   }
 
   const handleDownloadTranscript = async () => {
     try {
-      const res = await fetch("/api/student/transcript", { method: "GET" })
+      const res = await fetch(`${API_BASE_URL}/api/student/transcript`, { method: "GET" })
       if (!res.ok) throw new Error(`Failed with status ${res.status}`)
 
       const blob = await res.blob()
@@ -676,9 +699,19 @@ export default function StudentDashboard() {
                                   </div>
                                 </div>
                               </div>
-                              <Button size="sm" onClick={() => handleSubmitAssignment(assignment.id)}>
-                                Submit
-                              </Button>
+                              <div className="grid grid-cols-2 gap-2 min-w-[180px]">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="bg-transparent"
+                                  onClick={() => handleOpenAssignment(assignment)}
+                                >
+                                  Open
+                                </Button>
+                                <Button size="sm" onClick={() => handleSubmitAssignment(assignment.id)}>
+                                  Submit
+                                </Button>
+                              </div>
                             </div>
                           ))}
                       </div>
@@ -728,6 +761,56 @@ export default function StudentDashboard() {
                 </div>
               </TabsContent>
             </Tabs>
+            {/* Assignment Detail Modal */}
+            <Dialog open={assignmentOpen} onOpenChange={setAssignmentOpen}>
+              <DialogContent>
+                <UIDialogHeader>
+                  <DialogTitle>
+                    {selectedAssignment ? selectedAssignment.title : "Assignment"}
+                  </DialogTitle>
+                  <DialogDescription>View details for this assignment.</DialogDescription>
+                </UIDialogHeader>
+                <div className="space-y-4 py-2">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-1 text-sm">
+                      <div className="text-muted-foreground">Course</div>
+                      <div className="font-medium">{selectedAssignment?.course ?? "—"}</div>
+                    </div>
+                    <div className="space-y-1 text-sm">
+                      <div className="text-muted-foreground">Due Date</div>
+                      <div className="font-medium">{selectedAssignment?.dueDate ?? "—"}</div>
+                    </div>
+                    <div className="space-y-1 text-sm">
+                      <div className="text-muted-foreground">Type</div>
+                      <div className="font-medium">{selectedAssignment?.type ?? "—"}</div>
+                    </div>
+                    <div className="space-y-1 text-sm">
+                      <div className="text-muted-foreground">Priority</div>
+                      <div className="font-medium capitalize">{selectedAssignment?.priority ?? "—"}</div>
+                    </div>
+                  </div>
+                  <div className="space-y-2 text-sm">
+                    <div className="text-muted-foreground">Instructions</div>
+                    <ul className="list-disc pl-5 space-y-1">
+                      <li>Ensure your submission is in PDF format.</li>
+                      <li>Show all your work for full credit.</li>
+                      <li>Name your file as: LastName_FirstName_Assignment.pdf</li>
+                    </ul>
+                  </div>
+                </div>
+                <DialogFooter>
+                  <DialogClose asChild>
+                    <Button variant="outline">Close</Button>
+                  </DialogClose>
+                  {selectedAssignment && (
+                    <Button onClick={() => {
+                      handleSubmitAssignment(selectedAssignment.id)
+                      setAssignmentOpen(false)
+                    }}>Submit</Button>
+                  )}
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </div>
         </main>
       </div>

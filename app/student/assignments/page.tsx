@@ -1,13 +1,15 @@
 "use client"
 
 import Link from "next/link"
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
+import { Dialog, DialogContent, DialogHeader as UIDialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from "@/components/ui/dialog"
+import { useNotificationStore } from "@/lib/store"
 import {
   GraduationCap,
   BookOpen,
@@ -23,8 +25,7 @@ import {
 } from "lucide-react"
 
 export default function StudentAssignmentsPage() {
-  const assignments = useMemo(
-    () => [
+  const [assignments, setAssignments] = useState([
       {
         id: 1,
         course: "Advanced Mathematics",
@@ -52,9 +53,27 @@ export default function StudentAssignmentsPage() {
         status: "Submitted",
         progress: 100,
       },
-    ],
-    []
-  )
+  ])
+
+  const [open, setOpen] = useState(false)
+  const [selected, setSelected] = useState<any | null>(null)
+  const addNotification = useNotificationStore((s) => s.addNotification)
+
+  const handleOpen = (item: any) => {
+    setSelected(item)
+    setOpen(true)
+  }
+
+  const handleSubmit = (id: number) => {
+    setAssignments(prev => prev.map(a => a.id === id ? { ...a, status: "Submitted", progress: 100 } : a))
+    const a = assignments.find(a => a.id === id)
+    addNotification?.({
+      title: "Assignment Submitted",
+      message: a ? `"${a.title}" has been submitted successfully` : "Assignment submitted",
+      type: "success",
+    })
+    setOpen(false)
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -172,9 +191,9 @@ export default function StudentAssignmentsPage() {
                         </div>
                         <Progress value={assignment.progress} className="h-2" />
                       </div>
-                      <div className="flex space-x-2">
-                        <Button size="sm" className="flex-1">Open</Button>
-                        <Button size="sm" variant="outline" className="flex-1 bg-transparent">Submit</Button>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button size="sm" className="w-full" onClick={() => handleOpen(assignment)}>Open</Button>
+                        <Button size="sm" variant="outline" className="w-full bg-transparent" onClick={() => handleSubmit(assignment.id)}>Submit</Button>
                       </div>
                     </div>
                   </CardContent>
@@ -184,6 +203,51 @@ export default function StudentAssignmentsPage() {
           </div>
         </main>
       </div>
+      {/* Assignment Detail Modal */}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <UIDialogHeader>
+            <DialogTitle>{selected ? selected.title : "Assignment"}</DialogTitle>
+            <DialogDescription>Review assignment details and submit.</DialogDescription>
+          </UIDialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+              <div>
+                <div className="text-muted-foreground">Course</div>
+                <div className="font-medium">{selected?.course ?? "—"}</div>
+              </div>
+              <div>
+                <div className="text-muted-foreground">Code</div>
+                <div className="font-medium">{selected?.code ?? "—"}</div>
+              </div>
+              <div>
+                <div className="text-muted-foreground">Due</div>
+                <div className="font-medium">{selected?.due ?? "—"}</div>
+              </div>
+              <div>
+                <div className="text-muted-foreground">Status</div>
+                <div className="font-medium">{selected?.status ?? "—"}</div>
+              </div>
+            </div>
+            <div className="space-y-2 text-sm">
+              <div className="text-muted-foreground">Instructions</div>
+              <ul className="list-disc pl-5 space-y-1">
+                <li>Ensure your submission is in PDF format.</li>
+                <li>Show all your work for full credit.</li>
+                <li>Name your file as: LastName_FirstName_<span className="italic">{selected?.code ?? "COURSE"}</span>.pdf</li>
+              </ul>
+            </div>
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Close</Button>
+            </DialogClose>
+            {selected && (
+              <Button onClick={() => handleSubmit(selected.id)}>Submit</Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
