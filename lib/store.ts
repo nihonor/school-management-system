@@ -97,6 +97,43 @@ export const useUserStore = create<UserStore>()(
   ),
 )
 
+// Event Store (Academic Calendar)
+interface EventItem {
+  id: number
+  title: string
+  description: string
+  date: string // ISO
+  location: string
+}
+
+interface EventStore {
+  events: EventItem[]
+  addEvent: (event: Omit<EventItem, "id">) => void
+  updateEvent: (id: number, event: Partial<EventItem>) => void
+  deleteEvent: (id: number) => void
+}
+
+export const useEventStore = create<EventStore>()(
+  persist(
+    (set) => ({
+      events: [
+        {
+          id: 10001,
+          title: "Semester Starts",
+          description: "First day of classes",
+          date: new Date().toISOString().slice(0, 10),
+          location: "Main Campus",
+        },
+      ],
+      addEvent: (event) => set((state) => ({ events: [{ ...event, id: Date.now() }, ...state.events] })),
+      updateEvent: (id, updated) =>
+        set((state) => ({ events: state.events.map((e) => (e.id === id ? { ...e, ...updated } : e)) })),
+      deleteEvent: (id) => set((state) => ({ events: state.events.filter((e) => e.id !== id) })),
+    }),
+    { name: "event-store" },
+  ),
+)
+
 // Course Management Store
 interface Course {
   id: number

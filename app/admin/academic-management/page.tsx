@@ -32,6 +32,7 @@ import {
   BookOpen,
 } from "lucide-react"
 import Link from "next/link"
+import { AddCourseDialog } from "@/components/add-course-dialog"
 
 export default function AcademicManagement() {
   const [searchQuery, setSearchQuery] = useState("")
@@ -208,10 +209,7 @@ export default function AcademicManagement() {
                 <h1 className="text-3xl font-bold">Academic Management</h1>
                 <p className="text-muted-foreground">Manage courses, departments, and academic programs</p>
               </div>
-              <Button>
-                <Plus className="mr-2 h-4 w-4" />
-                Add New Course
-              </Button>
+              <AddCourseDialog />
             </div>
 
             {/* Tabs */}

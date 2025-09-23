@@ -32,8 +32,10 @@ import {
   BarChart3,
 } from "lucide-react"
 import Link from "next/link"
-import { useUserStore, useCourseStore, useNotificationStore } from "@/lib/store"
+import { useUserStore, useCourseStore, useNotificationStore, useEventStore } from "@/lib/store"
 import { AddUserDialog } from "@/components/add-user-dialog"
+import { AddCourseDialog } from "@/components/add-course-dialog"
+import { AddEventDialog, ViewEditEventDialogs } from "@/components/add-event-dialog"
 import { NotificationDropdown } from "@/components/notification-dropdown"
 import { formatDistanceToNow } from "date-fns"
 
@@ -43,6 +45,7 @@ export default function AdminDashboard() {
   const users = useUserStore((state) => state.users)
   const courses = useCourseStore((state) => state.courses)
   const notifications = useNotificationStore((state) => state.notifications)
+  const events = useEventStore((s) => s.events)
 
   const stats = [
     {
@@ -189,7 +192,11 @@ export default function AdminDashboard() {
                 <h1 className="text-3xl font-bold">Admin Dashboard</h1>
                 <p className="text-muted-foreground">Welcome back! Here's what's happening at your school.</p>
               </div>
-              <AddUserDialog />
+              <div className="flex gap-2">
+                <AddUserDialog />
+                <AddCourseDialog />
+                <AddEventDialog />
+              </div>
             </div>
 
             {/* Stats Cards */}
@@ -383,6 +390,23 @@ export default function AdminDashboard() {
                         <div className="w-full bg-secondary rounded-full h-2">
                           <div className="bg-primary h-2 rounded-full" style={{ width: "60%" }}></div>
                         </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Upcoming Events</CardTitle>
+                      <CardDescription>Academic calendar highlights</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-3">
+                        {events.slice(0,5).map((ev) => (
+                          <ViewEditEventDialogs key={ev.id} event={ev} />
+                        ))}
+                        {events.length === 0 && (
+                          <p className="text-sm text-muted-foreground">No events yet. Use "Add Event" to create one.</p>
+                        )}
                       </div>
                     </CardContent>
                   </Card>
