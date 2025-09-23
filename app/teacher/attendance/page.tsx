@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -12,6 +13,16 @@ import {
 } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader as UIDialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogClose,
+} from "@/components/ui/dialog";
 import {
   GraduationCap,
   Search,
@@ -40,6 +51,29 @@ export default function TeacherAttendancePage() {
       total: 30,
     },
   ];
+
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<any | null>(null);
+  const [session, setSession] = useState({
+    present: 0,
+    total: 0,
+    note: "",
+  });
+
+  const handleOpenModal = (item: any) => {
+    setSelected(item);
+    setSession({ present: item.present, total: item.total, note: "" });
+    setOpen(true);
+  };
+
+  const handleMarkAllPresent = () => {
+    setSession((s) => ({ ...s, present: s.total }));
+  };
+
+  const handleSaveSession = () => {
+    // In a real app, persist via API here. For now, close the modal.
+    setOpen(false);
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -167,14 +201,14 @@ export default function TeacherAttendancePage() {
                       </CardDescription>
                     </CardHeader>
                     <CardContent>
-                      <div className="flex space-x-2">
-                        <Button size="sm" className="flex-1">
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button size="sm" className="w-full" onClick={() => handleOpenModal(item)}>
                           Open
                         </Button>
                         <Button
                           size="sm"
                           variant="outline"
-                          className="flex-1 bg-transparent"
+                          className="w-full bg-transparent"
                         >
                           Mark
                         </Button>
@@ -187,6 +221,52 @@ export default function TeacherAttendancePage() {
           </div>
         </main>
       </div>
+      {/* Attendance Detail Modal */}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <UIDialogHeader>
+            <DialogTitle>
+              {selected ? `${selected.code} • ${selected.course}` : "Attendance"}
+            </DialogTitle>
+            <DialogDescription>Review and update attendance for this class.</DialogDescription>
+          </UIDialogHeader>
+          <div className="space-y-6 py-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <Label>Course</Label>
+                <div className="text-sm text-muted-foreground">{selected?.course ?? "—"}</div>
+              </div>
+              <div className="space-y-1">
+                <Label>Code</Label>
+                <div className="text-sm text-muted-foreground">{selected?.code ?? "—"}</div>
+              </div>
+              <div className="space-y-1">
+                <Label>Present</Label>
+                <div className="text-sm">
+                  {session.present} / {session.total}
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label>Status</Label>
+                <div className="text-sm text-muted-foreground">
+                  {Math.round((session.present / (session.total || 1)) * 100)}% present
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={handleMarkAllPresent}>Mark All Present</Button>
+              <Button size="sm" variant="outline">Start Attendance Session</Button>
+            </div>
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Close</Button>
+            </DialogClose>
+            <Button onClick={handleSaveSession}>Save</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -12,6 +13,17 @@ import {
 } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader as UIDialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogTrigger,
+  DialogClose,
+} from "@/components/ui/dialog";
 import {
   GraduationCap,
   Search,
@@ -24,10 +36,38 @@ import {
 } from "lucide-react";
 
 export default function TeacherResourcesPage() {
-  const resources = [
+  const [resources, setResources] = useState([
     { id: 1, title: "MATH301 - Lecture Slides Week 4", type: "Slides" },
     { id: 2, title: "CS101 - Lab Instructions", type: "Document" },
-  ];
+  ]);
+
+  // Upload modal state
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadData, setUploadData] = useState({ title: "", type: "Document", file: null as File | null });
+
+  // View modal state
+  const [viewOpen, setViewOpen] = useState(false);
+  const [selected, setSelected] = useState<any | null>(null);
+
+  const handleUpload = () => {
+    if (!uploadData.title) {
+      alert("Please enter a title for the resource");
+      return;
+    }
+    const toAdd = {
+      id: Date.now(),
+      title: uploadData.title,
+      type: uploadData.type || "Document",
+    };
+    setResources((prev) => [toAdd, ...prev]);
+    setUploadOpen(false);
+    setUploadData({ title: "", type: "Document", file: null });
+  };
+
+  const handleOpenView = (res: any) => {
+    setSelected(res);
+    setViewOpen(true);
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -122,7 +162,53 @@ export default function TeacherResourcesPage() {
                   Upload and manage teaching materials
                 </p>
               </div>
-              <Button>Upload Resource</Button>
+              <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
+                <DialogTrigger asChild>
+                  <Button onClick={() => setUploadOpen(true)}>Upload Resource</Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <UIDialogHeader>
+                    <DialogTitle>Upload Resource</DialogTitle>
+                    <DialogDescription>Provide a title, select type, and choose a file to upload.</DialogDescription>
+                  </UIDialogHeader>
+                  <div className="space-y-4 py-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="res-title">Title</Label>
+                      <Input
+                        id="res-title"
+                        placeholder="e.g., CS101 - Week 5 Slides"
+                        value={uploadData.title}
+                        onChange={(e) => setUploadData({ ...uploadData, title: e.target.value })}
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="res-type">Type</Label>
+                        <Input
+                          id="res-type"
+                          placeholder="e.g., Slides, Document, Video"
+                          value={uploadData.type}
+                          onChange={(e) => setUploadData({ ...uploadData, type: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="res-file">File</Label>
+                        <Input
+                          id="res-file"
+                          type="file"
+                          onChange={(e) => setUploadData({ ...uploadData, file: e.target.files?.[0] ?? null })}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <DialogClose asChild>
+                      <Button variant="outline">Cancel</Button>
+                    </DialogClose>
+                    <Button onClick={handleUpload}>Upload</Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -141,14 +227,14 @@ export default function TeacherResourcesPage() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <div className="flex space-x-2">
-                      <Button size="sm" className="flex-1">
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button size="sm" className="w-full" onClick={() => handleOpenView(res)}>
                         View
                       </Button>
                       <Button
                         size="sm"
                         variant="outline"
-                        className="flex-1 bg-transparent"
+                        className="w-full bg-transparent"
                       >
                         Share
                       </Button>
@@ -160,6 +246,40 @@ export default function TeacherResourcesPage() {
           </div>
         </main>
       </div>
+      {/* View Resource Modal */}
+      <Dialog open={viewOpen} onOpenChange={setViewOpen}>
+        <DialogContent>
+          <UIDialogHeader>
+            <DialogTitle>{selected ? selected.title : "Resource"}</DialogTitle>
+            <DialogDescription>Preview and actions for this resource.</DialogDescription>
+          </UIDialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <Label>Title</Label>
+                <div className="text-sm text-muted-foreground">{selected?.title ?? "—"}</div>
+              </div>
+              <div className="space-y-1">
+                <Label>Type</Label>
+                <div className="text-sm text-muted-foreground">{selected?.type ?? "—"}</div>
+              </div>
+            </div>
+            <div className="border rounded-md p-4 text-sm text-muted-foreground">
+              Preview is not available in this demo. You can download or share this file.
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline">Download</Button>
+              <Button size="sm" variant="outline">Copy Share Link</Button>
+              <Button size="sm" variant="destructive">Delete</Button>
+            </div>
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Close</Button>
+            </DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

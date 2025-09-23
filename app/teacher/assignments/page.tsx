@@ -14,6 +14,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -21,7 +22,6 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
-  DialogTrigger,
   DialogClose,
 } from "@/components/ui/dialog";
 import {
@@ -36,14 +36,6 @@ import {
 } from "lucide-react";
 
 export default function TeacherAssignmentsPage() {
-  const [createOpen, setCreateOpen] = useState(false);
-  const [newAssignment, setNewAssignment] = useState({
-    title: "",
-    course: "",
-    due: "",
-    submissions: 0,
-  });
-
   const [classes, setClasses] = useState([
     {
       id: 1,
@@ -61,21 +53,60 @@ export default function TeacherAssignmentsPage() {
     },
   ]);
 
-  const handleCreateAssignment = () => {
-    if (!newAssignment.title || !newAssignment.course || !newAssignment.due) {
-      alert("Please fill in Title, Course and Due Date");
-      return;
-    }
-    const toAdd = {
-      id: Date.now(),
-      title: newAssignment.title,
-      course: newAssignment.course,
-      due: newAssignment.due,
-      submissions: 0,
-    };
-    setClasses((prev) => [toAdd, ...prev]);
-    setCreateOpen(false);
-    setNewAssignment({ title: "", course: "", due: "", submissions: 0 });
+  // Edit assignment modal state
+  const [editOpen, setEditOpen] = useState(false);
+  const [selectedAssignment, setSelectedAssignment] = useState<any | null>(null);
+  const [editData, setEditData] = useState({
+    title: "",
+    course: "",
+    due: "",
+    submissions: 0,
+    totalMarks: 100,
+    description: "",
+    instructions: "",
+  });
+
+  const handleOpenAssignment = (item: any) => {
+    setSelectedAssignment(item);
+    setEditData({
+      title: item.title ?? "",
+      course: item.course ?? "",
+      due: item.due ?? "",
+      submissions: item.submissions ?? 0,
+      totalMarks: item.totalMarks ?? 100,
+      description: item.description ?? "",
+      instructions: item.instructions ?? "",
+    });
+    setEditOpen(true);
+  };
+
+  const handleSaveEdit = () => {
+    if (!selectedAssignment) return;
+    setClasses((prev) =>
+      prev.map((it) =>
+        it.id === selectedAssignment.id
+          ? {
+              ...it,
+              title: editData.title,
+              course: editData.course,
+              due: editData.due,
+              submissions: editData.submissions,
+              totalMarks: editData.totalMarks,
+              description: editData.description,
+              instructions: editData.instructions,
+            }
+          : it
+      )
+    );
+    setEditOpen(false);
+    setSelectedAssignment(null);
+  };
+
+  const handleDeleteAssignment = () => {
+    if (!selectedAssignment) return;
+    setClasses((prev) => prev.filter((it) => it.id !== selectedAssignment.id));
+    setEditOpen(false);
+    setSelectedAssignment(null);
   };
 
   return (
@@ -174,54 +205,9 @@ export default function TeacherAssignmentsPage() {
                   Manage and review class assignments
                 </p>
               </div>
-              <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-                <DialogTrigger asChild>
-                  <Button onClick={() => setCreateOpen(true)}>Create Assignment</Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <UIDialogHeader>
-                    <DialogTitle>Create Assignment</DialogTitle>
-                    <DialogDescription>
-                      Fill in the details below to create a new assignment.
-                    </DialogDescription>
-                  </UIDialogHeader>
-                  <div className="space-y-4 py-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="title">Title</Label>
-                      <Input
-                        id="title"
-                        placeholder="e.g., MATH301 - Problem Set 5"
-                        value={newAssignment.title}
-                        onChange={(e) => setNewAssignment({ ...newAssignment, title: e.target.value })}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="course">Course</Label>
-                      <Input
-                        id="course"
-                        placeholder="e.g., Advanced Mathematics"
-                        value={newAssignment.course}
-                        onChange={(e) => setNewAssignment({ ...newAssignment, course: e.target.value })}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="due">Due Date</Label>
-                      <Input
-                        id="due"
-                        placeholder="e.g., Oct 10, 2024"
-                        value={newAssignment.due}
-                        onChange={(e) => setNewAssignment({ ...newAssignment, due: e.target.value })}
-                      />
-                    </div>
-                  </div>
-                  <DialogFooter>
-                    <DialogClose asChild>
-                      <Button variant="outline">Cancel</Button>
-                    </DialogClose>
-                    <Button onClick={handleCreateAssignment}>Save</Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
+              <Link href="/teacher/assignments/create">
+                <Button>Create Assignment</Button>
+              </Link>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -241,16 +227,14 @@ export default function TeacherAssignmentsPage() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <div className="flex space-x-2">
-                      <Link href={`/teacher/assignments/${item.id}`} className="flex-1">
-                        <Button size="sm" className="w-full">
-                          Open
-                        </Button>
-                      </Link>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button size="sm" className="w-full" onClick={() => handleOpenAssignment(item)}>
+                        Open
+                      </Button>
                       <Button
                         size="sm"
                         variant="outline"
-                        className="flex-1 bg-transparent"
+                        className="w-full bg-transparent"
                       >
                         Grade
                       </Button>
@@ -262,6 +246,102 @@ export default function TeacherAssignmentsPage() {
           </div>
         </main>
       </div>
+      {/* Edit/Open Assignment Modal */}
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent>
+          <UIDialogHeader>
+            <DialogTitle>{selectedAssignment ? `Edit: ${selectedAssignment.title}` : "Assignment"}</DialogTitle>
+            <DialogDescription>View and edit assignment details. Changes will update the list immediately.</DialogDescription>
+          </UIDialogHeader>
+          <div className="space-y-6 py-2">
+            {/* Basic Info */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-title">Title</Label>
+                <Input
+                  id="edit-title"
+                  value={editData.title}
+                  onChange={(e) => setEditData({ ...editData, title: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-course">Course</Label>
+                <Input
+                  id="edit-course"
+                  value={editData.course}
+                  onChange={(e) => setEditData({ ...editData, course: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-due">Due Date</Label>
+                <Input
+                  id="edit-due"
+                  value={editData.due}
+                  onChange={(e) => setEditData({ ...editData, due: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-marks">Total Marks</Label>
+                <Input
+                  id="edit-marks"
+                  type="number"
+                  min={0}
+                  value={editData.totalMarks}
+                  onChange={(e) => setEditData({ ...editData, totalMarks: Number(e.target.value) })}
+                />
+              </div>
+            </div>
+
+            {/* Details */}
+            <div className="space-y-3">
+              <h3 className="text-sm font-medium">Assignment Details</h3>
+              <div className="space-y-2">
+                <Label htmlFor="edit-description">Description</Label>
+                <Textarea
+                  id="edit-description"
+                  className="min-h-[90px]"
+                  value={editData.description}
+                  onChange={(e) => setEditData({ ...editData, description: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-instructions">Instructions</Label>
+                <Textarea
+                  id="edit-instructions"
+                  className="min-h-[120px]"
+                  value={editData.instructions}
+                  onChange={(e) => setEditData({ ...editData, instructions: e.target.value })}
+                />
+              </div>
+            </div>
+
+            {/* Read-only info and actions */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Submissions</Label>
+                <div className="text-sm text-muted-foreground">
+                  {editData.submissions} students have submitted their work
+                </div>
+                <Button variant="outline" size="sm" className="mt-1 w-fit">View All Submissions</Button>
+              </div>
+              <div className="space-y-2">
+                <Label>Actions</Label>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" size="sm">Download All Submissions</Button>
+                  <Button variant="outline" size="sm">Post Grades</Button>
+                  <Button variant="destructive" size="sm" onClick={handleDeleteAssignment}>Delete Assignment</Button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Close</Button>
+            </DialogClose>
+            <Button onClick={handleSaveEdit}>Save Changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
