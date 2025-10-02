@@ -26,29 +26,29 @@ import {
 } from "lucide-react";
 
 export default function StudentSchedulePage() {
-  const schedule = [
-    {
-      id: 1,
-      course: "Advanced Mathematics",
-      code: "MATH301",
-      day: "Mon & Wed",
-      time: "10:00 - 11:30",
-    },
-    {
-      id: 2,
-      course: "Computer Science Fundamentals",
-      code: "CS101",
-      day: "Tue & Thu",
-      time: "12:00 - 13:30",
-    },
-    {
-      id: 3,
-      course: "English Literature",
-      code: "ENG201",
-      day: "Fri",
-      time: "09:00 - 11:00",
-    },
-  ];
+  const [items, setItems] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const studentId = 1;
+        const data = await (
+          await import("@/lib/api")
+        ).api.listSchedule(studentId);
+        if (!mounted) return;
+        setItems(data);
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   return (
     <div className="min-h-screen bg-background">
@@ -152,22 +152,29 @@ export default function StudentSchedulePage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {schedule.map((item) => (
+              {loading && (
+                <div className="text-sm text-muted-foreground">
+                  Loading schedule...
+                </div>
+              )}
+              {items.map((item: any) => (
                 <Card
                   key={item.id}
                   className="hover:shadow-md transition-shadow"
                 >
                   <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
-                      <Badge variant="outline">{item.code}</Badge>
-                      <Badge variant="secondary">{item.day}</Badge>
+                      <Badge variant="outline">{item.course}</Badge>
+                      <Badge variant="secondary">{item.day_of_week}</Badge>
                     </div>
                     <CardTitle className="text-lg">{item.course}</CardTitle>
-                    <CardDescription>Time: {item.time}</CardDescription>
+                    <CardDescription>
+                      Time: {item.start_time} - {item.end_time}
+                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="text-sm text-muted-foreground">
-                      Location: Main Campus
+                      Location: {item.location || "Main Campus"}
                     </div>
                   </CardContent>
                 </Card>

@@ -1,50 +1,113 @@
-"use client"
+"use client";
 
-import type React from "react"
+import type React from "react";
 
-import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { GraduationCap, Eye, EyeOff } from "lucide-react"
-import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { GraduationCap, Eye, EyeOff, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { api, setAuthToken } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
 
 export default function LoginPage() {
-  const [showPassword, setShowPassword] = useState(false)
-  const [userType, setUserType] = useState("")
-  const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
-  const router = useRouter()
+  const [showPassword, setShowPassword] = useState(false);
+  const [userType, setUserType] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const router = useRouter();
+  const { toast } = useToast();
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
 
-    // Simple demo login logic
-    if (email && password && userType) {
-      switch (userType) {
-        case "admin":
-          router.push("/admin")
-          break
-        case "teacher":
-          router.push("/teacher")
-          break
-        case "student":
-          router.push("/student")
-          break
-        case "hod":
-          router.push("/hod")
-          break
-        case "finance":
-          router.push("/finance")
-          break
-        default:
-          router.push("/dashboard")
+    try {
+      const response = await api.login({
+        username: email,
+        password: password,
+      });
+
+      // Store the token
+      setAuthToken(response.access);
+      localStorage.setItem("access_token", response.access);
+      localStorage.setItem("refresh_token", response.refresh);
+
+      if (response.user) {
+        localStorage.setItem("user", JSON.stringify(response.user));
+
+        // Route based on user role from backend response
+        switch (response.user.role) {
+          case "admin":
+            router.push("/admin");
+            break;
+          case "teacher":
+            router.push("/teacher");
+            break;
+          case "student":
+            router.push("/student");
+            break;
+          case "hod":
+            router.push("/hod");
+            break;
+          default:
+            router.push("/dashboard");
+        }
+      } else {
+        // Fallback to userType selection if no role info from backend
+        switch (userType) {
+          case "admin":
+            router.push("/admin");
+            break;
+          case "teacher":
+            router.push("/teacher");
+            break;
+          case "student":
+            router.push("/student");
+            break;
+          case "hod":
+            router.push("/hod");
+            break;
+          case "finance":
+            router.push("/finance");
+            break;
+          default:
+            router.push("/dashboard");
+        }
       }
+
+      toast({
+        title: "Login successful",
+        description: "Welcome back!",
+      });
+    } catch (error: any) {
+      console.error("Login error:", error);
+      toast({
+        title: "Login failed",
+        description: error.message || "Invalid credentials. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
     }
-  }
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary/20 via-background to-accent/20 flex items-center justify-center p-4">
@@ -115,13 +178,23 @@ export default function LoginPage() {
             </div>
 
             <div className="flex items-center justify-between">
-              <Link href="/forgot-password" className="text-sm text-primary hover:underline">
+              <Link
+                href="/forgot-password"
+                className="text-sm text-primary hover:underline"
+              >
                 Forgot password?
               </Link>
             </div>
 
-            <Button type="submit" className="w-full">
-              Sign In
+            <Button type="submit" className="w-full" disabled={isLoading}>
+              {isLoading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Signing In...
+                </>
+              ) : (
+                "Sign In"
+              )}
             </Button>
           </form>
 
@@ -134,5 +207,5 @@ export default function LoginPage() {
         </CardContent>
       </Card>
     </div>
-  )
+  );
 }

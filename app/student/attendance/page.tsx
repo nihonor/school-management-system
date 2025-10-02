@@ -27,16 +27,30 @@ import {
 } from "lucide-react";
 
 export default function StudentAttendancePage() {
-  const courses = [
-    { id: 1, name: "Advanced Mathematics", code: "MATH301", attendance: 92 },
-    {
-      id: 2,
-      name: "Computer Science Fundamentals",
-      code: "CS101",
-      attendance: 84,
-    },
-    { id: 3, name: "English Literature", code: "ENG201", attendance: 97 },
-  ];
+  const [records, setRecords] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        // TODO: replace with actual logged-in student id from auth/user context
+        const studentId = 1;
+        const data = await (
+          await import("@/lib/api")
+        ).api.listAttendance(studentId);
+        if (!mounted) return;
+        setRecords(data);
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   return (
     <div className="min-h-screen bg-background">
@@ -140,38 +154,35 @@ export default function StudentAttendancePage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {courses.map((course) => (
+              {loading && (
+                <div className="text-sm text-muted-foreground">
+                  Loading attendance...
+                </div>
+              )}
+              {records.map((rec) => (
                 <Card
-                  key={course.id}
+                  key={rec.id}
                   className="hover:shadow-md transition-shadow"
                 >
                   <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
-                      <Badge variant="outline">{course.code}</Badge>
+                      <Badge variant="outline">{rec.course}</Badge>
                       <Badge
                         variant={
-                          course.attendance >= 90
+                          rec.status === "present"
                             ? "default"
-                            : course.attendance >= 75
+                            : rec.status === "excused"
                             ? "secondary"
                             : "destructive"
                         }
                       >
-                        {course.attendance}%
+                        {rec.status}
                       </Badge>
                     </div>
-                    <CardTitle className="text-lg">{course.name}</CardTitle>
-                    <CardDescription>Attendance overview</CardDescription>
+                    <CardTitle className="text-lg">{rec.course}</CardTitle>
+                    <CardDescription>Date: {rec.date}</CardDescription>
                   </CardHeader>
-                  <CardContent>
-                    <div className="space-y-2">
-                      <div className="flex justify-between text-sm">
-                        <span>Present</span>
-                        <span>{course.attendance}%</span>
-                      </div>
-                      <Progress value={course.attendance} className="h-2" />
-                    </div>
-                  </CardContent>
+                  <CardContent></CardContent>
                 </Card>
               ))}
             </div>

@@ -26,29 +26,29 @@ import {
 } from "lucide-react";
 
 export default function StudentFeesPaymentsPage() {
-  const invoices = [
-    {
-      id: 1,
-      title: "Tuition - Fall 2024",
-      amount: "$1,200",
-      status: "Paid",
-      due: "Sep 1, 2024",
-    },
-    {
-      id: 2,
-      title: "Library Fee",
-      amount: "$50",
-      status: "Due",
-      due: "Oct 10, 2024",
-    },
-    {
-      id: 3,
-      title: "Lab Fee",
-      amount: "$100",
-      status: "Overdue",
-      due: "Sep 15, 2024",
-    },
-  ];
+  const [statement, setStatement] = React.useState<any | null>(null);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const studentId = 1;
+        const data = await (
+          await import("@/lib/api")
+        ).api.feeStatement(studentId);
+        if (!mounted) return;
+        setStatement(data);
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   return (
     <div className="min-h-screen bg-background">
@@ -152,28 +152,33 @@ export default function StudentFeesPaymentsPage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {invoices.map((invoice) => (
+              {loading && (
+                <div className="text-sm text-muted-foreground">
+                  Loading fees...
+                </div>
+              )}
+              {statement?.invoices?.map((invoice: any) => (
                 <Card
                   key={invoice.id}
                   className="hover:shadow-md transition-shadow"
                 >
                   <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
-                      <Badge variant="outline">{invoice.amount}</Badge>
+                      <Badge variant="outline">
+                        ${"{"}
+                        {Number(invoice.amount_due).toFixed(2)}
+                        {"}"}
+                      </Badge>
                       <Badge
-                        variant={
-                          invoice.status === "Paid"
-                            ? "default"
-                            : invoice.status === "Due"
-                            ? "secondary"
-                            : "destructive"
-                        }
+                        variant={invoice.is_paid ? "default" : "secondary"}
                       >
-                        {invoice.status}
+                        {invoice.is_paid ? "Paid" : "Due"}
                       </Badge>
                     </div>
-                    <CardTitle className="text-lg">{invoice.title}</CardTitle>
-                    <CardDescription>Due: {invoice.due}</CardDescription>
+                    <CardTitle className="text-lg">
+                      Invoice #{invoice.invoice_number}
+                    </CardTitle>
+                    <CardDescription>Due: {invoice.due_date}</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="flex space-x-2">
@@ -191,6 +196,23 @@ export default function StudentFeesPaymentsPage() {
                   </CardContent>
                 </Card>
               ))}
+              {statement && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Balance</CardTitle>
+                    <CardDescription>
+                      Your current statement balance
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">
+                      ${"{"}
+                      {Number(statement.balance).toFixed(2)}
+                      {"}"}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
             </div>
           </div>
         </main>

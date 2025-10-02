@@ -1,15 +1,30 @@
-"use client"
+"use client";
 
-import Link from "next/link"
-import { useMemo, useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Progress } from "@/components/ui/progress"
-import { Dialog, DialogContent, DialogHeader as UIDialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from "@/components/ui/dialog"
-import { useNotificationStore } from "@/lib/store"
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Progress } from "@/components/ui/progress";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader as UIDialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogClose,
+} from "@/components/ui/dialog";
+import { useNotificationStore } from "@/lib/store";
+import { api } from "@/lib/api";
 import {
   GraduationCap,
   BookOpen,
@@ -22,58 +37,65 @@ import {
   CheckCircle,
   CreditCard,
   Award,
-} from "lucide-react"
+} from "lucide-react";
 
 export default function StudentAssignmentsPage() {
-  const [assignments, setAssignments] = useState([
-      {
-        id: 1,
-        course: "Advanced Mathematics",
-        code: "MATH301",
-        title: "Problem Set 4",
-        due: "Sep 30, 2024",
-        status: "In Progress",
-        progress: 60,
-      },
-      {
-        id: 2,
-        course: "Computer Science Fundamentals",
-        code: "CS101",
-        title: "Project: Sorting Visualizer",
-        due: "Oct 3, 2024",
-        status: "Not Started",
-        progress: 0,
-      },
-      {
-        id: 3,
-        course: "English Literature",
-        code: "ENG201",
-        title: "Essay on Romanticism",
-        due: "Oct 5, 2024",
-        status: "Submitted",
-        progress: 100,
-      },
-  ])
-
-  const [open, setOpen] = useState(false)
-  const [selected, setSelected] = useState<any | null>(null)
-  const addNotification = useNotificationStore((s) => s.addNotification)
+  const [assignments, setAssignments] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<any | null>(null);
+  const addNotification = useNotificationStore((s) => s.addNotification);
 
   const handleOpen = (item: any) => {
-    setSelected(item)
-    setOpen(true)
-  }
+    setSelected(item);
+    setOpen(true);
+  };
 
   const handleSubmit = (id: number) => {
-    setAssignments(prev => prev.map(a => a.id === id ? { ...a, status: "Submitted", progress: 100 } : a))
-    const a = assignments.find(a => a.id === id)
+    // Placeholder client-side success; wire to a submission endpoint if available
+    setAssignments((prev) =>
+      prev.map((a) =>
+        a.id === id ? { ...a, status: "Submitted", progress: 100 } : a
+      )
+    );
+    const a = assignments.find((a) => a.id === id);
     addNotification?.({
       title: "Assignment Submitted",
-      message: a ? `"${a.title}" has been submitted successfully` : "Assignment submitted",
+      message: a
+        ? `"${a.title}" has been submitted successfully`
+        : "Assignment submitted",
       type: "success",
-    })
-    setOpen(false)
-  }
+    });
+    setOpen(false);
+  };
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const data = await api.listAssignments();
+        if (!mounted) return;
+        // Map backend fields to UI shape; backend has title, course (string), due_date
+        const mapped = data.map((d: any, idx: number) => ({
+          id: d.id,
+          course: d.course || "",
+          code: d.course?.toUpperCase?.().slice(0, 6) || "COURSE",
+          title: d.title,
+          due: d.due_date || "",
+          status: "Not Started",
+          progress: 0,
+        }));
+        setAssignments(mapped);
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   return (
     <div className="min-h-screen bg-background">
@@ -90,7 +112,10 @@ export default function StudentAssignmentsPage() {
           <div className="ml-auto flex items-center space-x-4">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input placeholder="Search assignments..." className="w-64 pl-10" />
+              <Input
+                placeholder="Search assignments..."
+                className="w-64 pl-10"
+              />
             </div>
 
             <Button variant="ghost" size="icon">
@@ -99,7 +124,10 @@ export default function StudentAssignmentsPage() {
 
             <Button variant="ghost" className="relative h-8 w-8 rounded-full">
               <Avatar className="h-8 w-8">
-                <AvatarImage src="/placeholder.svg?height=32&width=32" alt="Student" />
+                <AvatarImage
+                  src="/placeholder.svg?height=32&width=32"
+                  alt="Student"
+                />
                 <AvatarFallback>ST</AvatarFallback>
               </Avatar>
             </Button>
@@ -122,7 +150,10 @@ export default function StudentAssignmentsPage() {
                 My Courses
               </Button>
             </Link>
-            <Button variant="ghost" className="w-full justify-start bg-primary/10 text-primary">
+            <Button
+              variant="ghost"
+              className="w-full justify-start bg-primary/10 text-primary"
+            >
               <FileText className="mr-2 h-4 w-4" />
               Assignments
             </Button>
@@ -164,21 +195,41 @@ export default function StudentAssignmentsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h1 className="text-3xl font-bold">Assignments</h1>
-                <p className="text-muted-foreground">View and track your assignment progress</p>
+                <p className="text-muted-foreground">
+                  View and track your assignment progress
+                </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {loading && (
+                <div className="text-sm text-muted-foreground">
+                  Loading assignments...
+                </div>
+              )}
               {assignments.map((assignment) => (
-                <Card key={assignment.id} className="hover:shadow-md transition-shadow">
+                <Card
+                  key={assignment.id}
+                  className="hover:shadow-md transition-shadow"
+                >
                   <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
                       <Badge variant="outline">{assignment.code}</Badge>
-                      <Badge variant={assignment.progress === 100 ? "default" : assignment.progress > 0 ? "secondary" : "outline"}>
+                      <Badge
+                        variant={
+                          assignment.progress === 100
+                            ? "default"
+                            : assignment.progress > 0
+                            ? "secondary"
+                            : "outline"
+                        }
+                      >
                         {assignment.status}
                       </Badge>
                     </div>
-                    <CardTitle className="text-lg">{assignment.title}</CardTitle>
+                    <CardTitle className="text-lg">
+                      {assignment.title}
+                    </CardTitle>
                     <CardDescription>{assignment.course}</CardDescription>
                   </CardHeader>
                   <CardContent>
@@ -192,8 +243,21 @@ export default function StudentAssignmentsPage() {
                         <Progress value={assignment.progress} className="h-2" />
                       </div>
                       <div className="grid grid-cols-2 gap-2">
-                        <Button size="sm" className="w-full" onClick={() => handleOpen(assignment)}>Open</Button>
-                        <Button size="sm" variant="outline" className="w-full bg-transparent" onClick={() => handleSubmit(assignment.id)}>Submit</Button>
+                        <Button
+                          size="sm"
+                          className="w-full"
+                          onClick={() => handleOpen(assignment)}
+                        >
+                          Open
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="w-full bg-transparent"
+                          onClick={() => handleSubmit(assignment.id)}
+                        >
+                          Submit
+                        </Button>
                       </div>
                     </div>
                   </CardContent>
@@ -207,8 +271,12 @@ export default function StudentAssignmentsPage() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <UIDialogHeader>
-            <DialogTitle>{selected ? selected.title : "Assignment"}</DialogTitle>
-            <DialogDescription>Review assignment details and submit.</DialogDescription>
+            <DialogTitle>
+              {selected ? selected.title : "Assignment"}
+            </DialogTitle>
+            <DialogDescription>
+              Review assignment details and submit.
+            </DialogDescription>
           </UIDialogHeader>
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
@@ -234,7 +302,11 @@ export default function StudentAssignmentsPage() {
               <ul className="list-disc pl-5 space-y-1">
                 <li>Ensure your submission is in PDF format.</li>
                 <li>Show all your work for full credit.</li>
-                <li>Name your file as: LastName_FirstName_<span className="italic">{selected?.code ?? "COURSE"}</span>.pdf</li>
+                <li>
+                  Name your file as: LastName_FirstName_
+                  <span className="italic">{selected?.code ?? "COURSE"}</span>
+                  .pdf
+                </li>
               </ul>
             </div>
           </div>
@@ -249,7 +321,5 @@ export default function StudentAssignmentsPage() {
         </DialogContent>
       </Dialog>
     </div>
-  )
+  );
 }
-
-

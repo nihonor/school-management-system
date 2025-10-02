@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -12,7 +12,14 @@ import {
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Progress } from "@/components/ui/progress";
 import {
   Users,
@@ -38,38 +45,33 @@ import Dashboard from "./dashboard";
 export default function HODPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
-  
-  // Mock data for the dashboard
-  const approvals = [
-    {
-      id: 1,
-      type: "Course Material",
-      title: "New Calculus Textbook Request",
-      teacher: "Prof. Emily Davis",
-      date: "Dec 16, 2024",
-      priority: "medium" as const,
-      status: "pending" as const,
-    },
-    {
-      id: 2,
-      type: "Grade Change",
-      title: "Student Grade Adjustment - MATH301",
-      teacher: "Prof. Sarah Johnson",
-      date: "Dec 15, 2024",
-      priority: "high" as const,
-      status: "pending" as const,
-    },
-    {
-      id: 3,
-      type: "Leave Request",
-      title: "Medical Leave Application",
-      teacher: "Dr. Robert Wilson",
-      date: "Dec 14, 2024",
-      priority: "high" as const,
-      status: "pending" as const,
-    },
-  ];
-  
+  const [approvals, setApprovals] = useState<any[]>([]);
+  const [reports, setReports] = useState<any[]>([]);
+  const [allocations, setAllocations] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const [approvalsData, reportsData, allocationsData] = await Promise.all(
+          [api.listApprovals(), api.listReports(), api.listCourseAllocations()]
+        );
+        if (!mounted) return;
+        setApprovals(approvalsData);
+        setReports(reportsData);
+        setAllocations(allocationsData);
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   const departmentStats = [
     {
       title: "Department Teachers",
@@ -100,7 +102,7 @@ export default function HODPage() {
       color: "text-yellow-600",
     },
   ];
-  
+
   const recentActivities = [
     {
       id: 1,
@@ -125,14 +127,14 @@ export default function HODPage() {
     },
   ];
 
-  const addNotification = useNotificationStore((state) => state.addNotification);
+  const addNotification = useNotificationStore(
+    (state) => state.addNotification
+  );
 
   const handleGenerateReport = async () => {
     setIsGeneratingReport(true);
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
+      await api.generateReport();
       addNotification({
         title: "Report Generated",
         message: "Department report has been generated successfully",
@@ -148,23 +150,45 @@ export default function HODPage() {
       setIsGeneratingReport(false);
     }
   };
-  
-  const handleApproveRequest = (id: number) => {
-    // In a real app, this would be an API call
-    addNotification({
-      title: "Request Approved",
-      message: `Approval request #${id} has been approved`,
-      type: "success",
-    });
+
+  const handleApproveRequest = async (id: number) => {
+    try {
+      await api.approveRequest(id);
+      setApprovals((prev) =>
+        prev.map((a) => (a.id === id ? { ...a, status: "approved" } : a))
+      );
+      addNotification({
+        title: "Request Approved",
+        message: `Approval request #${id} has been approved`,
+        type: "success",
+      });
+    } catch (err: any) {
+      addNotification({
+        title: "Approval Failed",
+        message: `Error approving request: ${err?.message || "Unknown error"}`,
+        type: "error",
+      });
+    }
   };
-  
-  const handleRejectRequest = (id: number) => {
-    // In a real app, this would be an API call
-    addNotification({
-      title: "Request Rejected",
-      message: `Approval request #${id} has been rejected`,
-      type: "warning",
-    });
+
+  const handleRejectRequest = async (id: number) => {
+    try {
+      await api.rejectRequest(id);
+      setApprovals((prev) =>
+        prev.map((a) => (a.id === id ? { ...a, status: "rejected" } : a))
+      );
+      addNotification({
+        title: "Request Rejected",
+        message: `Approval request #${id} has been rejected`,
+        type: "warning",
+      });
+    } catch (err: any) {
+      addNotification({
+        title: "Rejection Failed",
+        message: `Error rejecting request: ${err?.message || "Unknown error"}`,
+        type: "error",
+      });
+    }
   };
 
   const departmentCourses = [
@@ -246,6 +270,19 @@ export default function HODPage() {
   ];
 
   const pendingApprovals = approvals.filter((a) => a.status === "pending");
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-lg font-medium">Loading HOD Dashboard...</div>
+          <div className="text-sm text-muted-foreground">
+            Fetching data from backend
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return <Dashboard />;
 }

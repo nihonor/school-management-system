@@ -1,11 +1,17 @@
-"use client"
+"use client";
 
-import Link from "next/link"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   GraduationCap,
   BookOpen,
@@ -18,14 +24,33 @@ import {
   CheckCircle,
   CreditCard,
   Award,
-} from "lucide-react"
+} from "lucide-react";
 
 export default function StudentGradesPage() {
-  const grades = [
-    { id: 1, course: "Advanced Mathematics", code: "MATH301", grade: "A-", gpa: 3.7, credits: 3 },
-    { id: 2, course: "Computer Science Fundamentals", code: "CS101", grade: "A", gpa: 4.0, credits: 4 },
-    { id: 3, course: "English Literature", code: "ENG201", grade: "B+", gpa: 3.3, credits: 3 },
-  ]
+  const [items, setItems] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        // For demo, pull all enrollments and then grades if needed; here we assume backend returns grades list directly per enrollment id
+        const enrollmentId = 1;
+        const data = await (
+          await import("@/lib/api")
+        ).api.listGradesByEnrollment(enrollmentId);
+        if (!mounted) return;
+        setItems(data);
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   return (
     <div className="min-h-screen bg-background">
@@ -51,7 +76,10 @@ export default function StudentGradesPage() {
 
             <Button variant="ghost" className="relative h-8 w-8 rounded-full">
               <Avatar className="h-8 w-8">
-                <AvatarImage src="/placeholder.svg?height=32&width=32" alt="Student" />
+                <AvatarImage
+                  src="/placeholder.svg?height=32&width=32"
+                  alt="Student"
+                />
                 <AvatarFallback>ST</AvatarFallback>
               </Avatar>
             </Button>
@@ -80,7 +108,10 @@ export default function StudentGradesPage() {
                 Assignments
               </Button>
             </Link>
-            <Button variant="ghost" className="w-full justify-start bg-primary/10 text-primary">
+            <Button
+              variant="ghost"
+              className="w-full justify-start bg-primary/10 text-primary"
+            >
               <Award className="mr-2 h-4 w-4" />
               Grades
             </Button>
@@ -115,22 +146,34 @@ export default function StudentGradesPage() {
           <div className="space-y-6">
             <div>
               <h1 className="text-3xl font-bold">Grades</h1>
-              <p className="text-muted-foreground">Your course grades and GPA</p>
+              <p className="text-muted-foreground">
+                Your course grades and GPA
+              </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {grades.map((g) => (
+              {loading && (
+                <div className="text-sm text-muted-foreground">
+                  Loading grades...
+                </div>
+              )}
+              {items.map((g: any) => (
                 <Card key={g.id} className="hover:shadow-md transition-shadow">
                   <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
-                      <Badge variant="outline">{g.code}</Badge>
+                      <Badge variant="outline">{g.enrollment}</Badge>
                       <Badge>{g.grade}</Badge>
                     </div>
-                    <CardTitle className="text-lg">{g.course}</CardTitle>
-                    <CardDescription>{g.credits} Credits</CardDescription>
+                    <CardTitle className="text-lg">
+                      Enrollment #{g.enrollment}
+                    </CardTitle>
+                    <CardDescription>Points: {g.points}</CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <div className="text-sm">GPA Weight: {g.gpa.toFixed(2)}</div>
+                    <div className="text-sm">
+                      Recorded:{" "}
+                      {new Date(g.created_at).toLocaleString?.() || ""}
+                    </div>
                   </CardContent>
                 </Card>
               ))}
@@ -139,7 +182,5 @@ export default function StudentGradesPage() {
         </main>
       </div>
     </div>
-  )
+  );
 }
-
-

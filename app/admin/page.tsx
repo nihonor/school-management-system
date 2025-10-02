@@ -1,11 +1,17 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,9 +19,16 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+} from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   Users,
   GraduationCap,
@@ -30,62 +43,154 @@ import {
   School,
   Calendar,
   BarChart3,
-} from "lucide-react"
-import Link from "next/link"
-import { useUserStore, useCourseStore, useNotificationStore, useEventStore } from "@/lib/store"
-import { AddUserDialog } from "@/components/add-user-dialog"
-import { AddCourseDialog } from "@/components/add-course-dialog"
-import { AddEventDialog, ViewEditEventDialogs } from "@/components/add-event-dialog"
-import { NotificationDropdown } from "@/components/notification-dropdown"
-import { formatDistanceToNow } from "date-fns"
+  Loader2,
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { api, setAuthToken } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
+import { AddUserDialog } from "@/components/add-user-dialog";
+import { AddCourseDialog } from "@/components/add-course-dialog";
+import {
+  AddEventDialog,
+  ViewEditEventDialogs,
+} from "@/components/add-event-dialog";
+import { NotificationDropdown } from "@/components/notification-dropdown";
+import { formatDistanceToNow } from "date-fns";
 
 export default function AdminDashboard() {
-  const [searchQuery, setSearchQuery] = useState("")
+  const [searchQuery, setSearchQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState({
+    total_students: 0,
+    total_teachers: 0,
+    total_courses: 0,
+    monthly_revenue: "$0",
+    revenue_change: "+0%",
+  });
+  const [recentUsers, setRecentUsers] = useState<any[]>([]);
+  const [systemAlerts, setSystemAlerts] = useState<any[]>([]);
+  const [upcomingEvents, setUpcomingEvents] = useState<any[]>([]);
+  const [currentUser, setCurrentUser] = useState<any>(null);
 
-  const users = useUserStore((state) => state.users)
-  const courses = useCourseStore((state) => state.courses)
-  const notifications = useNotificationStore((state) => state.notifications)
-  const events = useEventStore((s) => s.events)
+  const router = useRouter();
+  const { toast } = useToast();
 
-  const stats = [
+  useEffect(() => {
+    // Check authentication and get user info
+    const token = localStorage.getItem("access_token");
+    const user = localStorage.getItem("user");
+
+    if (!token) {
+      router.push("/login");
+      return;
+    }
+
+    if (user) {
+      const userData = JSON.parse(user);
+      setCurrentUser(userData);
+
+      // Check if user is admin
+      if (userData.role !== "admin") {
+        toast({
+          title: "Access Denied",
+          description:
+            "You don't have permission to access the admin dashboard.",
+          variant: "destructive",
+        });
+        router.push("/login");
+        return;
+      }
+    }
+
+    setAuthToken(token);
+    loadDashboardData();
+  }, [router, toast]);
+
+  const loadDashboardData = async () => {
+    try {
+      setLoading(true);
+
+      // Load all dashboard data in parallel
+      const [statsData, usersData, alertsData, eventsData] = await Promise.all([
+        api.getAdminStats(),
+        api.getRecentUsers(),
+        api.getSystemAlerts(),
+        api.getUpcomingEvents(),
+      ]);
+
+      setStats(statsData);
+      setRecentUsers(usersData);
+      setSystemAlerts(
+        alertsData.map((alert) => ({
+          ...alert,
+          time: formatDistanceToNow(new Date(alert.timestamp), {
+            addSuffix: true,
+          }),
+        }))
+      );
+      setUpcomingEvents(eventsData);
+    } catch (error: any) {
+      console.error("Error loading dashboard data:", error);
+      toast({
+        title: "Error loading dashboard",
+        description: "Failed to load dashboard data. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("access_token");
+    localStorage.removeItem("refresh_token");
+    localStorage.removeItem("user");
+    setAuthToken(null);
+    router.push("/login");
+  };
+
+  const dashboardStats = [
     {
       title: "Total Students",
-      value: users.filter((u) => u.role === "student").length.toString(),
+      value: stats.total_students.toString(),
       change: "+12%",
       icon: Users,
       color: "text-blue-600",
     },
     {
       title: "Total Teachers",
-      value: users.filter((u) => u.role === "teacher").length.toString(),
+      value: stats.total_teachers.toString(),
       change: "+3%",
       icon: GraduationCap,
       color: "text-green-600",
     },
     {
-      title: "Active Courses",
-      value: courses.filter((c) => c.status === "Active").length.toString(),
+      title: "Total Courses",
+      value: stats.total_courses.toString(),
       change: "+8%",
       icon: BookOpen,
       color: "text-purple-600",
     },
     {
       title: "Monthly Revenue",
-      value: "$124,500",
-      change: "+15%",
+      value: `$${stats.monthly_revenue}`,
+      change: stats.revenue_change,
       icon: DollarSign,
       color: "text-yellow-600",
     },
-  ]
+  ];
 
-  const recentUsers = users.sort((a, b) => new Date(b.joinDate).getTime() - new Date(a.joinDate).getTime()).slice(0, 4)
-
-  const systemAlerts = notifications.slice(0, 3).map((notification) => ({
-    id: notification.id,
-    type: notification.type,
-    message: notification.message,
-    time: formatDistanceToNow(new Date(notification.timestamp), { addSuffix: true }),
-  }))
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="flex items-center space-x-2">
+          <Loader2 className="h-6 w-6 animate-spin" />
+          <span>Loading dashboard...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -119,9 +224,15 @@ export default function AdminDashboard() {
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                <Button
+                  variant="ghost"
+                  className="relative h-8 w-8 rounded-full"
+                >
                   <Avatar className="h-8 w-8">
-                    <AvatarImage src="/placeholder.svg?height=32&width=32" alt="Admin" />
+                    <AvatarImage
+                      src="/placeholder.svg?height=32&width=32"
+                      alt="Admin"
+                    />
                     <AvatarFallback>AD</AvatarFallback>
                   </Avatar>
                 </Button>
@@ -129,8 +240,15 @@ export default function AdminDashboard() {
               <DropdownMenuContent className="w-56" align="end" forceMount>
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium leading-none">Admin User</p>
-                    <p className="text-xs leading-none text-muted-foreground">admin@school.edu</p>
+                    <p className="text-sm font-medium leading-none">
+                      {currentUser
+                        ? `${currentUser.first_name} ${currentUser.last_name}`.trim() ||
+                          currentUser.username
+                        : "Admin User"}
+                    </p>
+                    <p className="text-xs leading-none text-muted-foreground">
+                      {currentUser?.email || "admin@school.edu"}
+                    </p>
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
@@ -138,7 +256,7 @@ export default function AdminDashboard() {
                   <Settings className="mr-2 h-4 w-4" />
                   <span>Settings</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem>
+                <DropdownMenuItem onClick={handleLogout}>
                   <LogOut className="mr-2 h-4 w-4" />
                   <span>Log out</span>
                 </DropdownMenuItem>
@@ -152,7 +270,10 @@ export default function AdminDashboard() {
         {/* Sidebar */}
         <aside className="w-64 border-r border-border bg-card">
           <nav className="space-y-2 p-4">
-            <Button variant="ghost" className="w-full justify-start bg-primary/10 text-primary">
+            <Button
+              variant="ghost"
+              className="w-full justify-start bg-primary/10 text-primary"
+            >
               <BarChart3 className="mr-2 h-4 w-4" />
               Dashboard
             </Button>
@@ -190,7 +311,9 @@ export default function AdminDashboard() {
             <div className="flex items-center justify-between">
               <div>
                 <h1 className="text-3xl font-bold">Admin Dashboard</h1>
-                <p className="text-muted-foreground">Welcome back! Here's what's happening at your school.</p>
+                <p className="text-muted-foreground">
+                  Welcome back! Here's what's happening at your school.
+                </p>
               </div>
               <div className="flex gap-2">
                 <AddUserDialog />
@@ -201,16 +324,19 @@ export default function AdminDashboard() {
 
             {/* Stats Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {stats.map((stat, index) => (
+              {dashboardStats.map((stat, index) => (
                 <Card key={index}>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">{stat.title}</CardTitle>
+                    <CardTitle className="text-sm font-medium">
+                      {stat.title}
+                    </CardTitle>
                     <stat.icon className={`h-4 w-4 ${stat.color}`} />
                   </CardHeader>
                   <CardContent>
                     <div className="text-2xl font-bold">{stat.value}</div>
                     <p className="text-xs text-muted-foreground">
-                      <span className="text-green-600">{stat.change}</span> from last month
+                      <span className="text-green-600">{stat.change}</span> from
+                      last month
                     </p>
                   </CardContent>
                 </Card>
@@ -231,12 +357,17 @@ export default function AdminDashboard() {
                   <Card>
                     <CardHeader>
                       <CardTitle>Recent User Activity</CardTitle>
-                      <CardDescription>Latest user registrations and updates</CardDescription>
+                      <CardDescription>
+                        Latest user registrations and updates
+                      </CardDescription>
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-4">
                         {recentUsers.map((user) => (
-                          <div key={user.id} className="flex items-center space-x-4">
+                          <div
+                            key={user.id}
+                            className="flex items-center space-x-4"
+                          >
                             <Avatar className="h-8 w-8">
                               <AvatarFallback>
                                 {user.name
@@ -246,12 +377,22 @@ export default function AdminDashboard() {
                               </AvatarFallback>
                             </Avatar>
                             <div className="flex-1 space-y-1">
-                              <p className="text-sm font-medium leading-none">{user.name}</p>
+                              <p className="text-sm font-medium leading-none">
+                                {user.name}
+                              </p>
                               <p className="text-xs text-muted-foreground">
                                 {user.role} - {user.department}
                               </p>
                             </div>
-                            <Badge variant={user.status === "Active" ? "default" : "secondary"}>{user.status}</Badge>
+                            <Badge
+                              variant={
+                                user.status === "Active"
+                                  ? "default"
+                                  : "secondary"
+                              }
+                            >
+                              {user.status}
+                            </Badge>
                           </div>
                         ))}
                       </div>
@@ -262,24 +403,31 @@ export default function AdminDashboard() {
                   <Card>
                     <CardHeader>
                       <CardTitle>System Alerts</CardTitle>
-                      <CardDescription>Important notifications and updates</CardDescription>
+                      <CardDescription>
+                        Important notifications and updates
+                      </CardDescription>
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-4">
                         {systemAlerts.map((alert) => (
-                          <div key={alert.id} className="flex items-start space-x-4">
+                          <div
+                            key={alert.id}
+                            className="flex items-start space-x-4"
+                          >
                             <div
                               className={`w-2 h-2 rounded-full mt-2 ${
                                 alert.type === "warning"
                                   ? "bg-yellow-500"
                                   : alert.type === "info"
-                                    ? "bg-blue-500"
-                                    : "bg-green-500"
+                                  ? "bg-blue-500"
+                                  : "bg-green-500"
                               }`}
                             />
                             <div className="flex-1 space-y-1">
                               <p className="text-sm">{alert.message}</p>
-                              <p className="text-xs text-muted-foreground">{alert.time}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {alert.time}
+                              </p>
                             </div>
                           </div>
                         ))}
@@ -295,7 +443,9 @@ export default function AdminDashboard() {
                     <div className="flex items-center justify-between">
                       <div>
                         <CardTitle>User Management</CardTitle>
-                        <CardDescription>Manage all users in the system</CardDescription>
+                        <CardDescription>
+                          Manage all users in the system
+                        </CardDescription>
                       </div>
                       <Button>
                         <Plus className="mr-2 h-4 w-4" />
@@ -319,26 +469,43 @@ export default function AdminDashboard() {
                       <TableBody>
                         {recentUsers.map((user) => (
                           <TableRow key={user.id}>
-                            <TableCell className="font-medium">{user.name}</TableCell>
+                            <TableCell className="font-medium">
+                              {user.name}
+                            </TableCell>
                             <TableCell>{user.email}</TableCell>
                             <TableCell>{user.role}</TableCell>
                             <TableCell>{user.department}</TableCell>
                             <TableCell>
-                              <Badge variant={user.status === "Active" ? "default" : "secondary"}>{user.status}</Badge>
+                              <Badge
+                                variant={
+                                  user.status === "Active"
+                                    ? "default"
+                                    : "secondary"
+                                }
+                              >
+                                {user.status}
+                              </Badge>
                             </TableCell>
                             <TableCell>{user.joinDate}</TableCell>
                             <TableCell className="text-right">
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" className="h-8 w-8 p-0">
+                                  <Button
+                                    variant="ghost"
+                                    className="h-8 w-8 p-0"
+                                  >
                                     <MoreHorizontal className="h-4 w-4" />
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
                                   <DropdownMenuItem>Edit User</DropdownMenuItem>
-                                  <DropdownMenuItem>View Profile</DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    View Profile
+                                  </DropdownMenuItem>
                                   <DropdownMenuSeparator />
-                                  <DropdownMenuItem className="text-destructive">Delete User</DropdownMenuItem>
+                                  <DropdownMenuItem className="text-destructive">
+                                    Delete User
+                                  </DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </TableCell>
@@ -367,7 +534,10 @@ export default function AdminDashboard() {
                           <span>45%</span>
                         </div>
                         <div className="w-full bg-secondary rounded-full h-2">
-                          <div className="bg-primary h-2 rounded-full" style={{ width: "45%" }}></div>
+                          <div
+                            className="bg-primary h-2 rounded-full"
+                            style={{ width: "45%" }}
+                          ></div>
                         </div>
                       </div>
                     </CardContent>
@@ -388,7 +558,10 @@ export default function AdminDashboard() {
                           <span>2.4 GB</span>
                         </div>
                         <div className="w-full bg-secondary rounded-full h-2">
-                          <div className="bg-primary h-2 rounded-full" style={{ width: "60%" }}></div>
+                          <div
+                            className="bg-primary h-2 rounded-full"
+                            style={{ width: "60%" }}
+                          ></div>
                         </div>
                       </div>
                     </CardContent>
@@ -397,15 +570,35 @@ export default function AdminDashboard() {
                   <Card>
                     <CardHeader>
                       <CardTitle>Upcoming Events</CardTitle>
-                      <CardDescription>Academic calendar highlights</CardDescription>
+                      <CardDescription>
+                        Academic calendar highlights
+                      </CardDescription>
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-3">
-                        {events.slice(0,5).map((ev) => (
-                          <ViewEditEventDialogs key={ev.id} event={ev} />
+                        {upcomingEvents.map((event) => (
+                          <div
+                            key={event.id}
+                            className="flex items-center justify-between p-2 rounded border"
+                          >
+                            <div>
+                              <p className="text-sm font-medium">
+                                {event.title}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {new Date(
+                                  event.start_date
+                                ).toLocaleDateString()}{" "}
+                                -{" "}
+                                {new Date(event.end_date).toLocaleDateString()}
+                              </p>
+                            </div>
+                          </div>
                         ))}
-                        {events.length === 0 && (
-                          <p className="text-sm text-muted-foreground">No events yet. Use "Add Event" to create one.</p>
+                        {upcomingEvents.length === 0 && (
+                          <p className="text-sm text-muted-foreground">
+                            No upcoming events.
+                          </p>
                         )}
                       </div>
                     </CardContent>
@@ -418,7 +611,8 @@ export default function AdminDashboard() {
                     <CardContent>
                       <div className="text-2xl font-bold">1,247</div>
                       <p className="text-xs text-muted-foreground">
-                        <span className="text-green-600">+5%</span> from yesterday
+                        <span className="text-green-600">+5%</span> from
+                        yesterday
                       </p>
                     </CardContent>
                   </Card>
@@ -429,5 +623,5 @@ export default function AdminDashboard() {
         </main>
       </div>
     </div>
-  )
+  );
 }

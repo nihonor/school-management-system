@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -65,6 +65,10 @@ import { NotificationDropdown } from "@/components/notification-dropdown";
 export default function TeacherDashboard() {
   const [searchQuery, setSearchQuery] = useState("");
   const [addClassOpen, setAddClassOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [myClasses, setMyClasses] = useState<any[]>([]);
+  const [attendance, setAttendance] = useState<any[]>([]);
+  const [resources, setResources] = useState<any[]>([]);
   const [newClass, setNewClass] = useState({
     name: "",
     code: "",
@@ -190,35 +194,31 @@ export default function TeacherDashboard() {
     },
   ];
 
-  const [myClasses, setMyClasses] = useState([
-    {
-      id: 1,
-      name: "Mathematics - Algebra II",
-      code: "MATH201",
-      students: 32,
-      schedule: "Mon, Wed, Fri - 9:00 AM",
-      room: "Room 204",
-      progress: 75,
-    },
-    {
-      id: 2,
-      name: "Mathematics - Calculus I",
-      code: "MATH301",
-      students: 28,
-      schedule: "Tue, Thu - 11:00 AM",
-      room: "Room 204",
-      progress: 60,
-    },
-    {
-      id: 3,
-      name: "Mathematics - Statistics",
-      code: "MATH250",
-      students: 35,
-      schedule: "Mon, Wed - 2:00 PM",
-      room: "Room 206",
-      progress: 45,
-    },
-  ]);
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        // TODO: Replace with actual logged-in teacher ID from auth context
+        const teacherId = 1;
+        const [classesData, attendanceData, resourcesData] = await Promise.all([
+          api.listMyClasses(teacherId),
+          api.listAttendance(),
+          api.listResources(teacherId),
+        ]);
+        if (!mounted) return;
+        setMyClasses(classesData);
+        setAttendance(attendanceData);
+        setResources(resourcesData);
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const handleAddClass = () => {
     if (!newClass.name || !newClass.code) {
@@ -240,7 +240,14 @@ export default function TeacherDashboard() {
     };
     setMyClasses((prev) => [toAdd, ...prev]);
     setAddClassOpen(false);
-    setNewClass({ name: "", code: "", students: 0, schedule: "", room: "", progress: 0 });
+    setNewClass({
+      name: "",
+      code: "",
+      students: 0,
+      schedule: "",
+      room: "",
+      progress: 0,
+    });
     addNotification({
       title: "Class Added",
       message: `Class ${toAdd.code} - ${toAdd.name} has been added`,
@@ -288,6 +295,21 @@ export default function TeacherDashboard() {
   ];
 
   const activeTasks = tasks.filter((task) => !task.completed);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-lg font-medium">
+            Loading Teacher Dashboard...
+          </div>
+          <div className="text-sm text-muted-foreground">
+            Fetching data from backend
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -548,7 +570,10 @@ export default function TeacherDashboard() {
                           Manage your classes and course content
                         </CardDescription>
                       </div>
-                      <Dialog open={addClassOpen} onOpenChange={setAddClassOpen}>
+                      <Dialog
+                        open={addClassOpen}
+                        onOpenChange={setAddClassOpen}
+                      >
                         <DialogTrigger asChild>
                           <Button onClick={() => setAddClassOpen(true)}>
                             <Plus className="mr-2 h-4 w-4" />
@@ -559,7 +584,8 @@ export default function TeacherDashboard() {
                           <DialogHeader>
                             <DialogTitle>Add New Class</DialogTitle>
                             <DialogDescription>
-                              Fill in the details below to add a new class to your schedule.
+                              Fill in the details below to add a new class to
+                              your schedule.
                             </DialogDescription>
                           </DialogHeader>
                           <div className="space-y-4 py-2">
@@ -570,7 +596,12 @@ export default function TeacherDashboard() {
                                   id="class-name"
                                   placeholder="e.g., Mathematics - Algebra II"
                                   value={newClass.name}
-                                  onChange={(e) => setNewClass({ ...newClass, name: e.target.value })}
+                                  onChange={(e) =>
+                                    setNewClass({
+                                      ...newClass,
+                                      name: e.target.value,
+                                    })
+                                  }
                                 />
                               </div>
                               <div className="space-y-2">
@@ -579,7 +610,12 @@ export default function TeacherDashboard() {
                                   id="class-code"
                                   placeholder="e.g., MATH201"
                                   value={newClass.code}
-                                  onChange={(e) => setNewClass({ ...newClass, code: e.target.value.toUpperCase() })}
+                                  onChange={(e) =>
+                                    setNewClass({
+                                      ...newClass,
+                                      code: e.target.value.toUpperCase(),
+                                    })
+                                  }
                                 />
                               </div>
                               <div className="space-y-2">
@@ -588,7 +624,12 @@ export default function TeacherDashboard() {
                                   id="schedule"
                                   placeholder="e.g., Mon, Wed, Fri - 9:00 AM"
                                   value={newClass.schedule}
-                                  onChange={(e) => setNewClass({ ...newClass, schedule: e.target.value })}
+                                  onChange={(e) =>
+                                    setNewClass({
+                                      ...newClass,
+                                      schedule: e.target.value,
+                                    })
+                                  }
                                 />
                               </div>
                               <div className="space-y-2">
@@ -597,7 +638,12 @@ export default function TeacherDashboard() {
                                   id="room"
                                   placeholder="e.g., Room 204"
                                   value={newClass.room}
-                                  onChange={(e) => setNewClass({ ...newClass, room: e.target.value })}
+                                  onChange={(e) =>
+                                    setNewClass({
+                                      ...newClass,
+                                      room: e.target.value,
+                                    })
+                                  }
                                 />
                               </div>
                               <div className="space-y-2">
@@ -607,7 +653,12 @@ export default function TeacherDashboard() {
                                   type="number"
                                   min={0}
                                   value={newClass.students}
-                                  onChange={(e) => setNewClass({ ...newClass, students: Number(e.target.value) })}
+                                  onChange={(e) =>
+                                    setNewClass({
+                                      ...newClass,
+                                      students: Number(e.target.value),
+                                    })
+                                  }
                                 />
                               </div>
                               <div className="space-y-2">
@@ -618,7 +669,15 @@ export default function TeacherDashboard() {
                                   min={0}
                                   max={100}
                                   value={newClass.progress}
-                                  onChange={(e) => setNewClass({ ...newClass, progress: Math.min(100, Math.max(0, Number(e.target.value))) })}
+                                  onChange={(e) =>
+                                    setNewClass({
+                                      ...newClass,
+                                      progress: Math.min(
+                                        100,
+                                        Math.max(0, Number(e.target.value))
+                                      ),
+                                    })
+                                  }
                                 />
                               </div>
                             </div>
