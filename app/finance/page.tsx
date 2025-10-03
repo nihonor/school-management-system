@@ -1,11 +1,17 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,10 +19,17 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Progress } from "@/components/ui/progress"
+} from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Progress } from "@/components/ui/progress";
 import {
   GraduationCap,
   Search,
@@ -33,16 +46,103 @@ import {
   MoreHorizontal,
   AlertCircle,
   Receipt,
-} from "lucide-react"
-import Link from "next/link"
+  Loader2,
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
+import { useTransactionSearch } from "@/hooks/use-search";
+import { SearchBar } from "@/components/search-bar";
+import { NotificationDropdown } from "@/components/notification-dropdown";
+import { api } from "@/lib/api";
 
 export default function FinanceDashboard() {
-  const [searchQuery, setSearchQuery] = useState("")
+  const [loading, setLoading] = useState(true);
+  const [dashboardData, setDashboardData] = useState<any>({
+    total_revenue: "$0",
+    outstanding_fees: "$0",
+    monthly_collection: "$0",
+    active_students: 0,
+    recent_transactions: [],
+    outstanding_fees_list: [],
+    monthly_revenue: [],
+  });
+  const [allTransactions, setAllTransactions] = useState<any[]>([]);
+
+  const router = useRouter();
+  const { toast } = useToast();
+  const { user: currentUser, logout, requireAuth } = useAuth();
+
+  // Enhanced search for transactions
+  const transactionSearch = useTransactionSearch(allTransactions);
+  const transactionFilters = [
+    { label: "Tuition", value: "tuition" },
+    { label: "Fees", value: "fees" },
+    { label: "Books", value: "books" },
+    { label: "Paid", value: "completed" },
+    { label: "Pending", value: "pending" },
+    { label: "Overdue", value: "overdue" },
+  ];
+  const [selectedTransactionFilters, setSelectedTransactionFilters] = useState<
+    string[]
+  >([]);
+
+  useEffect(() => {
+    // Check authentication with new hook
+    if (!requireAuth(["finance", "admin"])) {
+      return;
+    }
+
+    loadDashboardData();
+  }, [requireAuth]);
+
+  const loadDashboardData = async () => {
+    try {
+      setLoading(true);
+
+      // Load finance dashboard data in parallel
+      const [dashboardResponse, transactionsResponse, invoicesResponse] =
+        await Promise.all([
+          api.getFinanceDashboard().catch(() => dashboardData),
+          api.listTransactions().catch(() => []),
+          api.listInvoices().catch(() => []),
+        ]);
+
+      setDashboardData(dashboardResponse);
+      setAllTransactions([...transactionsResponse, ...invoicesResponse]);
+
+      toast({
+        title: "Dashboard loaded",
+        description: "Finance dashboard has been updated.",
+      });
+    } catch (error: any) {
+      console.error("Error loading dashboard data:", error);
+      toast({
+        title: "Error loading dashboard",
+        description: "Failed to load dashboard data. Using demo data.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Filter transactions based on search and filters
+  const filteredTransactions = transactionSearch.filteredData.filter(
+    (transaction) => {
+      if (selectedTransactionFilters.length === 0) return true;
+      return (
+        selectedTransactionFilters.includes(transaction.type) ||
+        selectedTransactionFilters.includes(transaction.status)
+      );
+    }
+  );
 
   const financeStats = [
     {
       title: "Total Revenue",
-      value: "$2,847,500",
+      value: dashboardData.total_revenue || "$2,847,500",
       change: "+12.5%",
       description: "This academic year",
       icon: DollarSign,
@@ -50,7 +150,7 @@ export default function FinanceDashboard() {
     },
     {
       title: "Outstanding Fees",
-      value: "$156,750",
+      value: dashboardData.outstanding_fees || "$156,750",
       change: "-8.2%",
       description: "Pending collection",
       icon: AlertCircle,
@@ -58,7 +158,7 @@ export default function FinanceDashboard() {
     },
     {
       title: "Monthly Collection",
-      value: "$324,200",
+      value: dashboardData.monthly_collection || "$324,200",
       change: "+15.3%",
       description: "December 2024",
       icon: TrendingUp,
@@ -66,13 +166,13 @@ export default function FinanceDashboard() {
     },
     {
       title: "Active Students",
-      value: "2,847",
+      value: dashboardData.active_students?.toString() || "2,847",
       change: "+3.1%",
       description: "Fee-paying students",
       icon: Users,
       color: "text-purple-600",
     },
-  ]
+  ];
 
   const recentTransactions = [
     {
@@ -119,7 +219,7 @@ export default function FinanceDashboard() {
       method: "Credit Card",
       reference: "TXN001237",
     },
-  ]
+  ];
 
   const outstandingFees = [
     {
@@ -162,7 +262,7 @@ export default function FinanceDashboard() {
       feeType: "Semester Fee",
       semester: "Fall 2024",
     },
-  ]
+  ];
 
   const feeStructure = [
     {
@@ -205,7 +305,7 @@ export default function FinanceDashboard() {
       description: "Accommodation and meals",
       applicableTo: "Hostel Students",
     },
-  ]
+  ];
 
   const monthlyRevenue = [
     { month: "Jan", revenue: 285000 },
@@ -220,7 +320,18 @@ export default function FinanceDashboard() {
     { month: "Oct", revenue: 328000 },
     { month: "Nov", revenue: 315000 },
     { month: "Dec", revenue: 324000 },
-  ]
+  ];
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="flex items-center space-x-2">
+          <Loader2 className="h-6 w-6 animate-spin" />
+          <span>Loading finance dashboard...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -236,25 +347,30 @@ export default function FinanceDashboard() {
           </div>
 
           <div className="ml-auto flex items-center space-x-4">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Search transactions, students..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-64 pl-10"
-              />
-            </div>
+            <SearchBar
+              placeholder="Search transactions, students..."
+              value={transactionSearch.query}
+              onChange={transactionSearch.setQuery}
+              filters={transactionFilters}
+              selectedFilters={selectedTransactionFilters}
+              onFilterChange={setSelectedTransactionFilters}
+              resultsCount={filteredTransactions.length}
+              className="w-80"
+            />
 
-            <Button variant="ghost" size="icon">
-              <Bell className="h-4 w-4" />
-            </Button>
+            <NotificationDropdown />
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                <Button
+                  variant="ghost"
+                  className="relative h-8 w-8 rounded-full"
+                >
                   <Avatar className="h-8 w-8">
-                    <AvatarImage src="/placeholder.svg?height=32&width=32" alt="Finance" />
+                    <AvatarImage
+                      src="/placeholder.svg?height=32&width=32"
+                      alt="Finance"
+                    />
                     <AvatarFallback>FN</AvatarFallback>
                   </Avatar>
                 </Button>
@@ -262,8 +378,15 @@ export default function FinanceDashboard() {
               <DropdownMenuContent className="w-56" align="end" forceMount>
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium leading-none">Maria Rodriguez</p>
-                    <p className="text-xs leading-none text-muted-foreground">Finance Officer</p>
+                    <p className="text-sm font-medium leading-none">
+                      {currentUser
+                        ? `${currentUser.first_name} ${currentUser.last_name}`.trim() ||
+                          currentUser.username
+                        : "Finance User"}
+                    </p>
+                    <p className="text-xs leading-none text-muted-foreground">
+                      {currentUser?.department || "Finance Officer"}
+                    </p>
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
@@ -271,7 +394,7 @@ export default function FinanceDashboard() {
                   <Settings className="mr-2 h-4 w-4" />
                   <span>Settings</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem>
+                <DropdownMenuItem onClick={logout}>
                   <LogOut className="mr-2 h-4 w-4" />
                   <span>Log out</span>
                 </DropdownMenuItem>
@@ -285,7 +408,10 @@ export default function FinanceDashboard() {
         {/* Sidebar */}
         <aside className="w-64 border-r border-border bg-card">
           <nav className="space-y-2 p-4">
-            <Button variant="ghost" className="w-full justify-start bg-primary/10 text-primary">
+            <Button
+              variant="ghost"
+              className="w-full justify-start bg-primary/10 text-primary"
+            >
               <TrendingUp className="mr-2 h-4 w-4" />
               Dashboard
             </Button>
@@ -335,7 +461,9 @@ export default function FinanceDashboard() {
             <div className="flex items-center justify-between">
               <div>
                 <h1 className="text-3xl font-bold">Finance Dashboard</h1>
-                <p className="text-muted-foreground">Welcome back, Maria! Here's your financial overview.</p>
+                <p className="text-muted-foreground">
+                  Welcome back, Maria! Here's your financial overview.
+                </p>
               </div>
               <div className="flex space-x-2">
                 <Button variant="outline">
@@ -354,13 +482,21 @@ export default function FinanceDashboard() {
               {financeStats.map((stat, index) => (
                 <Card key={index}>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">{stat.title}</CardTitle>
+                    <CardTitle className="text-sm font-medium">
+                      {stat.title}
+                    </CardTitle>
                     <stat.icon className={`h-4 w-4 ${stat.color}`} />
                   </CardHeader>
                   <CardContent>
                     <div className="text-2xl font-bold">{stat.value}</div>
                     <p className="text-xs text-muted-foreground">
-                      <span className={stat.change.startsWith("+") ? "text-green-600" : "text-red-600"}>
+                      <span
+                        className={
+                          stat.change.startsWith("+")
+                            ? "text-green-600"
+                            : "text-red-600"
+                        }
+                      >
                         {stat.change}
                       </span>{" "}
                       {stat.description}
@@ -385,18 +521,27 @@ export default function FinanceDashboard() {
                   <Card>
                     <CardHeader>
                       <CardTitle>Monthly Revenue Trend</CardTitle>
-                      <CardDescription>Revenue collection over the past 12 months</CardDescription>
+                      <CardDescription>
+                        Revenue collection over the past 12 months
+                      </CardDescription>
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-4">
                         {monthlyRevenue.slice(-6).map((data, index) => (
-                          <div key={data.month} className="flex items-center justify-between">
-                            <span className="text-sm font-medium">{data.month} 2024</span>
+                          <div
+                            key={data.month}
+                            className="flex items-center justify-between"
+                          >
+                            <span className="text-sm font-medium">
+                              {data.month} 2024
+                            </span>
                             <div className="flex items-center space-x-2">
                               <div className="w-32 bg-secondary rounded-full h-2">
                                 <div
                                   className="bg-primary h-2 rounded-full"
-                                  style={{ width: `${(data.revenue / 350000) * 100}%` }}
+                                  style={{
+                                    width: `${(data.revenue / 350000) * 100}%`,
+                                  }}
                                 ></div>
                               </div>
                               <span className="text-sm text-muted-foreground">
@@ -413,7 +558,9 @@ export default function FinanceDashboard() {
                   <Card>
                     <CardHeader>
                       <CardTitle>Collection Summary</CardTitle>
-                      <CardDescription>Payment status breakdown</CardDescription>
+                      <CardDescription>
+                        Payment status breakdown
+                      </CardDescription>
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-4">
@@ -423,7 +570,9 @@ export default function FinanceDashboard() {
                             <span>85%</span>
                           </div>
                           <Progress value={85} className="h-2" />
-                          <p className="text-xs text-muted-foreground">$2,420,250 collected</p>
+                          <p className="text-xs text-muted-foreground">
+                            $2,420,250 collected
+                          </p>
                         </div>
                         <div className="space-y-2">
                           <div className="flex justify-between text-sm">
@@ -431,7 +580,9 @@ export default function FinanceDashboard() {
                             <span>12%</span>
                           </div>
                           <Progress value={12} className="h-2" />
-                          <p className="text-xs text-muted-foreground">$341,700 pending</p>
+                          <p className="text-xs text-muted-foreground">
+                            $341,700 pending
+                          </p>
                         </div>
                         <div className="space-y-2">
                           <div className="flex justify-between text-sm">
@@ -439,7 +590,9 @@ export default function FinanceDashboard() {
                             <span>3%</span>
                           </div>
                           <Progress value={3} className="h-2" />
-                          <p className="text-xs text-muted-foreground">$85,550 overdue</p>
+                          <p className="text-xs text-muted-foreground">
+                            $85,550 overdue
+                          </p>
                         </div>
                       </div>
                     </CardContent>
@@ -449,7 +602,9 @@ export default function FinanceDashboard() {
                   <Card className="lg:col-span-2">
                     <CardHeader>
                       <CardTitle>Recent Transactions</CardTitle>
-                      <CardDescription>Latest payment activities</CardDescription>
+                      <CardDescription>
+                        Latest payment activities
+                      </CardDescription>
                     </CardHeader>
                     <CardContent>
                       <Table>
@@ -461,7 +616,9 @@ export default function FinanceDashboard() {
                             <TableHead>Method</TableHead>
                             <TableHead>Status</TableHead>
                             <TableHead>Date</TableHead>
-                            <TableHead className="text-right">Actions</TableHead>
+                            <TableHead className="text-right">
+                              Actions
+                            </TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -469,11 +626,17 @@ export default function FinanceDashboard() {
                             <TableRow key={transaction.id}>
                               <TableCell>
                                 <div>
-                                  <p className="font-medium">{transaction.studentName}</p>
-                                  <p className="text-xs text-muted-foreground">{transaction.studentId}</p>
+                                  <p className="font-medium">
+                                    {transaction.studentName}
+                                  </p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {transaction.studentId}
+                                  </p>
                                 </div>
                               </TableCell>
-                              <TableCell className="font-medium">${transaction.amount.toLocaleString()}</TableCell>
+                              <TableCell className="font-medium">
+                                ${transaction.amount.toLocaleString()}
+                              </TableCell>
                               <TableCell>{transaction.type}</TableCell>
                               <TableCell>{transaction.method}</TableCell>
                               <TableCell>
@@ -482,8 +645,8 @@ export default function FinanceDashboard() {
                                     transaction.status === "Completed"
                                       ? "default"
                                       : transaction.status === "Pending"
-                                        ? "secondary"
-                                        : "destructive"
+                                      ? "secondary"
+                                      : "destructive"
                                   }
                                 >
                                   {transaction.status}
@@ -493,13 +656,20 @@ export default function FinanceDashboard() {
                               <TableCell className="text-right">
                                 <DropdownMenu>
                                   <DropdownMenuTrigger asChild>
-                                    <Button variant="ghost" className="h-8 w-8 p-0">
+                                    <Button
+                                      variant="ghost"
+                                      className="h-8 w-8 p-0"
+                                    >
                                       <MoreHorizontal className="h-4 w-4" />
                                     </Button>
                                   </DropdownMenuTrigger>
                                   <DropdownMenuContent align="end">
-                                    <DropdownMenuItem>View Details</DropdownMenuItem>
-                                    <DropdownMenuItem>Generate Receipt</DropdownMenuItem>
+                                    <DropdownMenuItem>
+                                      View Details
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem>
+                                      Generate Receipt
+                                    </DropdownMenuItem>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem>Refund</DropdownMenuItem>
                                   </DropdownMenuContent>
@@ -520,7 +690,9 @@ export default function FinanceDashboard() {
                     <div className="flex items-center justify-between">
                       <div>
                         <CardTitle>All Transactions</CardTitle>
-                        <CardDescription>Complete transaction history</CardDescription>
+                        <CardDescription>
+                          Complete transaction history
+                        </CardDescription>
                       </div>
                       <div className="flex space-x-2">
                         <Button variant="outline">Filter</Button>
@@ -548,14 +720,22 @@ export default function FinanceDashboard() {
                       <TableBody>
                         {recentTransactions.map((transaction) => (
                           <TableRow key={transaction.id}>
-                            <TableCell className="font-mono text-xs">{transaction.reference}</TableCell>
+                            <TableCell className="font-mono text-xs">
+                              {transaction.reference}
+                            </TableCell>
                             <TableCell>
                               <div>
-                                <p className="font-medium">{transaction.studentName}</p>
-                                <p className="text-xs text-muted-foreground">{transaction.studentId}</p>
+                                <p className="font-medium">
+                                  {transaction.studentName}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  {transaction.studentId}
+                                </p>
                               </div>
                             </TableCell>
-                            <TableCell className="font-medium">${transaction.amount.toLocaleString()}</TableCell>
+                            <TableCell className="font-medium">
+                              ${transaction.amount.toLocaleString()}
+                            </TableCell>
                             <TableCell>{transaction.type}</TableCell>
                             <TableCell>{transaction.method}</TableCell>
                             <TableCell>
@@ -564,8 +744,8 @@ export default function FinanceDashboard() {
                                   transaction.status === "Completed"
                                     ? "default"
                                     : transaction.status === "Pending"
-                                      ? "secondary"
-                                      : "destructive"
+                                    ? "secondary"
+                                    : "destructive"
                                 }
                               >
                                 {transaction.status}
@@ -575,14 +755,23 @@ export default function FinanceDashboard() {
                             <TableCell className="text-right">
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" className="h-8 w-8 p-0">
+                                  <Button
+                                    variant="ghost"
+                                    className="h-8 w-8 p-0"
+                                  >
                                     <MoreHorizontal className="h-4 w-4" />
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                  <DropdownMenuItem>View Details</DropdownMenuItem>
-                                  <DropdownMenuItem>Generate Receipt</DropdownMenuItem>
-                                  <DropdownMenuItem>Send Reminder</DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    View Details
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    Generate Receipt
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    Send Reminder
+                                  </DropdownMenuItem>
                                   <DropdownMenuSeparator />
                                   <DropdownMenuItem>Refund</DropdownMenuItem>
                                 </DropdownMenuContent>
@@ -602,7 +791,9 @@ export default function FinanceDashboard() {
                     <div className="flex items-center justify-between">
                       <div>
                         <CardTitle>Outstanding Fees</CardTitle>
-                        <CardDescription>Students with pending payments</CardDescription>
+                        <CardDescription>
+                          Students with pending payments
+                        </CardDescription>
                       </div>
                       <Button>Send Reminders</Button>
                     </div>
@@ -626,15 +817,23 @@ export default function FinanceDashboard() {
                             <TableCell>
                               <div>
                                 <p className="font-medium">{fee.studentName}</p>
-                                <p className="text-xs text-muted-foreground">{fee.studentId}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {fee.studentId}
+                                </p>
                               </div>
                             </TableCell>
-                            <TableCell className="font-medium text-red-600">${fee.totalDue.toLocaleString()}</TableCell>
+                            <TableCell className="font-medium text-red-600">
+                              ${fee.totalDue.toLocaleString()}
+                            </TableCell>
                             <TableCell>{fee.feeType}</TableCell>
                             <TableCell>
                               <Badge
                                 variant={
-                                  fee.overdueDays > 15 ? "destructive" : fee.overdueDays > 7 ? "default" : "secondary"
+                                  fee.overdueDays > 15
+                                    ? "destructive"
+                                    : fee.overdueDays > 7
+                                    ? "default"
+                                    : "secondary"
                                 }
                               >
                                 {fee.overdueDays} days
@@ -645,16 +844,27 @@ export default function FinanceDashboard() {
                             <TableCell className="text-right">
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" className="h-8 w-8 p-0">
+                                  <Button
+                                    variant="ghost"
+                                    className="h-8 w-8 p-0"
+                                  >
                                     <MoreHorizontal className="h-4 w-4" />
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                  <DropdownMenuItem>Send Reminder</DropdownMenuItem>
-                                  <DropdownMenuItem>Payment Plan</DropdownMenuItem>
-                                  <DropdownMenuItem>View History</DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    Send Reminder
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    Payment Plan
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    View History
+                                  </DropdownMenuItem>
                                   <DropdownMenuSeparator />
-                                  <DropdownMenuItem>Contact Student</DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    Contact Student
+                                  </DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </TableCell>
@@ -672,7 +882,9 @@ export default function FinanceDashboard() {
                     <div className="flex items-center justify-between">
                       <div>
                         <CardTitle>Fee Structure</CardTitle>
-                        <CardDescription>Current fee categories and amounts</CardDescription>
+                        <CardDescription>
+                          Current fee categories and amounts
+                        </CardDescription>
                       </div>
                       <Button>
                         <Plus className="mr-2 h-4 w-4" />
@@ -683,10 +895,15 @@ export default function FinanceDashboard() {
                   <CardContent>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {feeStructure.map((fee) => (
-                        <Card key={fee.id} className="hover:shadow-md transition-shadow">
+                        <Card
+                          key={fee.id}
+                          className="hover:shadow-md transition-shadow"
+                        >
                           <CardHeader className="pb-3">
                             <div className="flex items-center justify-between">
-                              <CardTitle className="text-lg">{fee.category}</CardTitle>
+                              <CardTitle className="text-lg">
+                                {fee.category}
+                              </CardTitle>
                               <Badge variant="outline">${fee.amount}</Badge>
                             </div>
                             <CardDescription>{fee.description}</CardDescription>
@@ -694,11 +911,15 @@ export default function FinanceDashboard() {
                           <CardContent>
                             <div className="space-y-2 text-sm">
                               <div className="flex justify-between">
-                                <span className="text-muted-foreground">Frequency:</span>
+                                <span className="text-muted-foreground">
+                                  Frequency:
+                                </span>
                                 <span>{fee.frequency}</span>
                               </div>
                               <div className="flex justify-between">
-                                <span className="text-muted-foreground">Applicable to:</span>
+                                <span className="text-muted-foreground">
+                                  Applicable to:
+                                </span>
                                 <span>{fee.applicableTo}</span>
                               </div>
                             </div>
@@ -722,5 +943,5 @@ export default function FinanceDashboard() {
         </main>
       </div>
     </div>
-  )
+  );
 }

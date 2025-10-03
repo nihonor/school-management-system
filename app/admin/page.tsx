@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -49,6 +49,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, setAuthToken } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
+import { useUserSearch } from "@/hooks/use-search";
+import { SearchBar } from "@/components/search-bar";
 import { AddUserDialog } from "@/components/add-user-dialog";
 import { AddCourseDialog } from "@/components/add-course-dialog";
 import {
@@ -59,7 +62,6 @@ import { NotificationDropdown } from "@/components/notification-dropdown";
 import { formatDistanceToNow } from "date-fns";
 
 export default function AdminDashboard() {
-  const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
     total_students: 0,
@@ -71,56 +73,72 @@ export default function AdminDashboard() {
   const [recentUsers, setRecentUsers] = useState<any[]>([]);
   const [systemAlerts, setSystemAlerts] = useState<any[]>([]);
   const [upcomingEvents, setUpcomingEvents] = useState<any[]>([]);
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [allUsers, setAllUsers] = useState<any[]>([]);
 
   const router = useRouter();
   const { toast } = useToast();
+  const { user: currentUser, logout, requireAuth } = useAuth();
 
+  // Enhanced search for users
+  const userSearch = useUserSearch(allUsers);
+  const userFilters = [
+    {
+      label: "Students",
+      value: "student",
+      count: allUsers.filter((u) => u.role === "student").length,
+    },
+    {
+      label: "Teachers",
+      value: "teacher",
+      count: allUsers.filter((u) => u.role === "teacher").length,
+    },
+    {
+      label: "Admin",
+      value: "admin",
+      count: allUsers.filter((u) => u.role === "admin").length,
+    },
+    {
+      label: "HOD",
+      value: "hod",
+      count: allUsers.filter((u) => u.role === "hod").length,
+    },
+    {
+      label: "Finance",
+      value: "finance",
+      count: allUsers.filter((u) => u.role === "finance").length,
+    },
+  ];
+  const [selectedUserFilters, setSelectedUserFilters] = useState<string[]>([]);
+
+  const hasLoadedRef = useRef(false);
   useEffect(() => {
-    // Check authentication and get user info
-    const token = localStorage.getItem("access_token");
-    const user = localStorage.getItem("user");
-
-    if (!token) {
-      router.push("/login");
+    if (hasLoadedRef.current) return;
+    hasLoadedRef.current = true;
+    // Check authentication with new hook
+    if (!requireAuth(["admin"])) {
+      setLoading(false);
       return;
     }
-
-    if (user) {
-      const userData = JSON.parse(user);
-      setCurrentUser(userData);
-
-      // Check if user is admin
-      if (userData.role !== "admin") {
-        toast({
-          title: "Access Denied",
-          description:
-            "You don't have permission to access the admin dashboard.",
-          variant: "destructive",
-        });
-        router.push("/login");
-        return;
-      }
-    }
-
-    setAuthToken(token);
     loadDashboardData();
-  }, [router, toast]);
+  }, []);
 
   const loadDashboardData = async () => {
     try {
       setLoading(true);
 
       // Load all dashboard data in parallel
-      const [statsData, usersData, alertsData, eventsData] = await Promise.all([
-        api.getAdminStats(),
-        api.getRecentUsers(),
-        api.getSystemAlerts(),
-        api.getUpcomingEvents(),
-      ]);
+      const [statsData, usersData, alertsData, eventsData, allUsersData] =
+        await Promise.all([
+          api.getAdminStats(),
+          api.getRecentUsers(),
+          api.getSystemAlerts(),
+          api.getUpcomingEvents(),
+          api.listUsers(), // Fetch all users for search
+        ]);
 
       setStats(statsData);
       setRecentUsers(usersData);
+      setAllUsers(allUsersData);
       setSystemAlerts(
         alertsData.map((alert) => ({
           ...alert,
@@ -142,33 +160,31 @@ export default function AdminDashboard() {
     }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem("access_token");
-    localStorage.removeItem("refresh_token");
-    localStorage.removeItem("user");
-    setAuthToken(null);
-    router.push("/login");
-  };
+  // Filter users based on selected filters and search
+  const filteredUsers = userSearch.filteredData.filter((user) => {
+    if (selectedUserFilters.length === 0) return true;
+    return selectedUserFilters.includes(user.role);
+  });
 
   const dashboardStats = [
     {
       title: "Total Students",
       value: stats.total_students.toString(),
-      change: "+12%",
+      change: "",
       icon: Users,
       color: "text-blue-600",
     },
     {
       title: "Total Teachers",
       value: stats.total_teachers.toString(),
-      change: "+3%",
+      change: "",
       icon: GraduationCap,
       color: "text-green-600",
     },
     {
       title: "Total Courses",
       value: stats.total_courses.toString(),
-      change: "+8%",
+      change: "",
       icon: BookOpen,
       color: "text-purple-600",
     },
@@ -193,7 +209,7 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background mt-4">
       {/* Header */}
       <header className="border-b border-border bg-card">
         <div className="flex h-16 items-center px-6">
@@ -206,15 +222,16 @@ export default function AdminDashboard() {
           </div>
 
           <div className="ml-auto flex items-center space-x-4">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Search users, courses..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-64 pl-10"
-              />
-            </div>
+            <SearchBar
+              placeholder="Search users, courses..."
+              value={userSearch.query}
+              onChange={userSearch.setQuery}
+              filters={userFilters}
+              selectedFilters={selectedUserFilters}
+              onFilterChange={setSelectedUserFilters}
+              resultsCount={filteredUsers.length}
+              className="w-80"
+            />
 
             <NotificationDropdown />
 
@@ -237,7 +254,7 @@ export default function AdminDashboard() {
                   </Avatar>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-56" align="end" forceMount>
+              <DropdownMenuContent className="w-56" align="start" forceMount>
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
                     <p className="text-sm font-medium leading-none">
@@ -256,7 +273,7 @@ export default function AdminDashboard() {
                   <Settings className="mr-2 h-4 w-4" />
                   <span>Settings</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleLogout}>
+                <DropdownMenuItem onClick={logout}>
                   <LogOut className="mr-2 h-4 w-4" />
                   <span>Log out</span>
                 </DropdownMenuItem>
@@ -334,10 +351,12 @@ export default function AdminDashboard() {
                   </CardHeader>
                   <CardContent>
                     <div className="text-2xl font-bold">{stat.value}</div>
-                    <p className="text-xs text-muted-foreground">
-                      <span className="text-green-600">{stat.change}</span> from
-                      last month
-                    </p>
+                    {stat.change && (
+                      <p className="text-xs text-muted-foreground">
+                        <span className="text-green-600">{stat.change}</span>{" "}
+                        from last month
+                      </p>
+                    )}
                   </CardContent>
                 </Card>
               ))}
@@ -363,38 +382,46 @@ export default function AdminDashboard() {
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-4">
-                        {recentUsers.map((user) => (
-                          <div
-                            key={user.id}
-                            className="flex items-center space-x-4"
-                          >
-                            <Avatar className="h-8 w-8">
-                              <AvatarFallback>
-                                {user.name
-                                  .split(" ")
-                                  .map((n) => n[0])
-                                  .join("")}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div className="flex-1 space-y-1">
-                              <p className="text-sm font-medium leading-none">
-                                {user.name}
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                {user.role} - {user.department}
-                              </p>
-                            </div>
-                            <Badge
-                              variant={
-                                user.status === "Active"
-                                  ? "default"
-                                  : "secondary"
-                              }
+                        {recentUsers.map(
+                          (user: {
+                            id: number;
+                            name: string;
+                            role: string;
+                            department: string;
+                            status: string;
+                          }) => (
+                            <div
+                              key={user.id}
+                              className="flex items-center space-x-4"
                             >
-                              {user.status}
-                            </Badge>
-                          </div>
-                        ))}
+                              <Avatar className="h-8 w-8">
+                                <AvatarFallback>
+                                  {user.name
+                                    .split(" ")
+                                    .map((n: string) => n[0])
+                                    .join("")}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="flex-1 space-y-1">
+                                <p className="text-sm font-medium leading-none">
+                                  {user.name}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  {user.role} - {user.department}
+                                </p>
+                              </div>
+                              <Badge
+                                variant={
+                                  user.status === "Active"
+                                    ? "default"
+                                    : "secondary"
+                                }
+                              >
+                                {user.status}
+                              </Badge>
+                            </div>
+                          )
+                        )}
                       </div>
                     </CardContent>
                   </Card>
@@ -467,50 +494,73 @@ export default function AdminDashboard() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {recentUsers.map((user) => (
-                          <TableRow key={user.id}>
-                            <TableCell className="font-medium">
-                              {user.name}
-                            </TableCell>
-                            <TableCell>{user.email}</TableCell>
-                            <TableCell>{user.role}</TableCell>
-                            <TableCell>{user.department}</TableCell>
-                            <TableCell>
-                              <Badge
-                                variant={
-                                  user.status === "Active"
-                                    ? "default"
-                                    : "secondary"
-                                }
-                              >
-                                {user.status}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>{user.joinDate}</TableCell>
-                            <TableCell className="text-right">
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                  <Button
-                                    variant="ghost"
-                                    className="h-8 w-8 p-0"
-                                  >
-                                    <MoreHorizontal className="h-4 w-4" />
-                                  </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                  <DropdownMenuItem>Edit User</DropdownMenuItem>
-                                  <DropdownMenuItem>
-                                    View Profile
-                                  </DropdownMenuItem>
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem className="text-destructive">
-                                    Delete User
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
+                        {filteredUsers.length === 0 ? (
+                          <TableRow>
+                            <TableCell
+                              colSpan={7}
+                              className="text-center py-8 text-muted-foreground"
+                            >
+                              No users found matching your search criteria.
                             </TableCell>
                           </TableRow>
-                        ))}
+                        ) : (
+                          filteredUsers.map((user) => (
+                            <TableRow key={user.id}>
+                              <TableCell className="font-medium">
+                                {user.name ||
+                                  `${user.first_name} ${user.last_name}`.trim() ||
+                                  user.username}
+                              </TableCell>
+                              <TableCell>{user.email}</TableCell>
+                              <TableCell>
+                                <Badge variant="outline" className="capitalize">
+                                  {user.role}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>{user.department || "N/A"}</TableCell>
+                              <TableCell>
+                                <Badge
+                                  variant={
+                                    user.status === "Active"
+                                      ? "default"
+                                      : user.status === "Pending"
+                                      ? "secondary"
+                                      : "outline"
+                                  }
+                                >
+                                  {user.status || "Active"}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>
+                                {user.joinDate || user.date_joined || "N/A"}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger asChild>
+                                    <Button
+                                      variant="ghost"
+                                      className="h-8 w-8 p-0"
+                                    >
+                                      <MoreHorizontal className="h-4 w-4" />
+                                    </Button>
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent align="end">
+                                    <DropdownMenuItem>
+                                      Edit User
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem>
+                                      View Profile
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem className="text-destructive">
+                                      Delete User
+                                    </DropdownMenuItem>
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
                       </TableBody>
                     </Table>
                   </CardContent>

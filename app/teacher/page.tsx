@@ -58,17 +58,34 @@ import {
   Download,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useNotificationStore } from "@/lib/store";
-import { api } from "@/lib/api";
+import { api, setAuthToken } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
+import { useStudentSearch } from "@/hooks/use-search";
+import { SearchBar } from "@/components/search-bar";
 import { NotificationDropdown } from "@/components/notification-dropdown";
 
 export default function TeacherDashboard() {
-  const [searchQuery, setSearchQuery] = useState("");
   const [addClassOpen, setAddClassOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [teacherId, setTeacherId] = useState<number | null>(null);
+
+  // Dashboard data states
+  const [dashboardData, setDashboardData] = useState<any>({
+    total_classes: 0,
+    total_students: 0,
+    pending_assignments: 0,
+    attendance_rate: "0%",
+    my_classes: [],
+    recent_students: [],
+    upcoming_tasks: [],
+  });
   const [myClasses, setMyClasses] = useState<any[]>([]);
-  const [attendance, setAttendance] = useState<any[]>([]);
-  const [resources, setResources] = useState<any[]>([]);
+  const [recentStudents, setRecentStudents] = useState<any[]>([]);
+  const [tasks, setTasks] = useState<any[]>([]);
+
   const [newClass, setNewClass] = useState({
     name: "",
     code: "",
@@ -77,44 +94,25 @@ export default function TeacherDashboard() {
     room: "",
     progress: 0,
   });
-  const [tasks, setTasks] = useState([
-    {
-      id: 1,
-      title: "Grade Midterm Exams - MATH201",
-      dueDate: "Tomorrow",
-      priority: "high" as const,
-      type: "grading",
-      completed: false,
-    },
-    {
-      id: 2,
-      title: "Prepare Lesson Plan - Calculus",
-      dueDate: "Dec 20",
-      priority: "medium" as const,
-      type: "planning",
-      completed: false,
-    },
-    {
-      id: 3,
-      title: "Submit Attendance Report",
-      dueDate: "Dec 22",
-      priority: "low" as const,
-      type: "report",
-      completed: false,
-    },
-    {
-      id: 4,
-      title: "Parent-Teacher Conference",
-      dueDate: "Dec 25",
-      priority: "medium" as const,
-      type: "meeting",
-      completed: false,
-    },
-  ]);
 
+  const router = useRouter();
+  const { toast } = useToast();
+  const { user: currentUser, logout, requireAuth } = useAuth();
   const addNotification = useNotificationStore(
     (state) => state.addNotification
   );
+
+  // Enhanced search for students
+  const studentSearch = useStudentSearch(recentStudents);
+  const studentFilters = [
+    { label: "Active", value: "active" },
+    { label: "Inactive", value: "inactive" },
+    { label: "High Performance", value: "high" },
+    { label: "Needs Attention", value: "low" },
+  ];
+  const [selectedStudentFilters, setSelectedStudentFilters] = useState<
+    string[]
+  >([]);
 
   const handleCompleteTask = (taskId: number) => {
     setTasks((prev) =>
@@ -161,33 +159,37 @@ export default function TeacherDashboard() {
     }
   };
 
+  // Filter students based on search and filters
+  const filteredStudents = studentSearch.filteredData.filter((student) => {
+    if (selectedStudentFilters.length === 0) return true;
+    return selectedStudentFilters.includes(student.status);
+  });
+
   const teacherStats = [
     {
       title: "My Classes",
-      value: "6",
+      value: dashboardData.total_classes.toString(),
       description: "Active classes this semester",
       icon: BookOpen,
       color: "text-blue-600",
     },
     {
       title: "Total Students",
-      value: "184",
+      value: dashboardData.total_students.toString(),
       description: "Students across all classes",
       icon: Users,
       color: "text-green-600",
     },
     {
       title: "Assignments",
-      value: tasks
-        .filter((t) => t.type === "grading" && !t.completed)
-        .length.toString(),
+      value: dashboardData.pending_assignments.toString(),
       description: "Pending grading",
       icon: FileText,
       color: "text-orange-600",
     },
     {
       title: "Attendance Rate",
-      value: "92%",
+      value: dashboardData.attendance_rate,
       description: "Average class attendance",
       icon: CheckCircle,
       color: "text-purple-600",
@@ -195,30 +197,58 @@ export default function TeacherDashboard() {
   ];
 
   useEffect(() => {
-    let mounted = true;
-    (async () => {
-      try {
-        // TODO: Replace with actual logged-in teacher ID from auth context
-        const teacherId = 1;
-        const [classesData, attendanceData, resourcesData] = await Promise.all([
-          api.listMyClasses(teacherId),
-          api.listAttendance(),
-          api.listResources(teacherId),
+    // Check authentication with new hook
+    if (!requireAuth(["teacher"])) {
+      return;
+    }
+
+    // For demo purposes, use teacher ID 2 (first teacher from sample data)
+    setTeacherId(2);
+    loadDashboardData();
+  }, [requireAuth]);
+
+  const loadDashboardData = async () => {
+    const defaultTeacherId = 2; // Use default teacher ID for demo
+
+    try {
+      setLoading(true);
+
+      // Load dashboard data in parallel
+      const [dashboardResponse, classesResponse, studentsResponse] =
+        await Promise.all([
+          api.getTeacherDashboard(defaultTeacherId).catch(() => ({
+            total_classes: 6,
+            total_students: 184,
+            pending_assignments: 3,
+            attendance_rate: "92%",
+            my_classes: [],
+            recent_students: [],
+            upcoming_tasks: [],
+          })),
+          api.getTeacherClasses(defaultTeacherId).catch(() => []),
+          api.getTeacherStudents(defaultTeacherId).catch(() => []),
         ]);
-        if (!mounted) return;
-        setMyClasses(classesData);
-        setAttendance(attendanceData);
-        setResources(resourcesData);
-      } catch (e) {
-        console.error(e);
-      } finally {
-        setLoading(false);
-      }
-    })();
-    return () => {
-      mounted = false;
-    };
-  }, []);
+
+      setDashboardData(dashboardResponse);
+      setMyClasses(dashboardResponse.my_classes || classesResponse);
+      setRecentStudents(dashboardResponse.recent_students || studentsResponse);
+      setTasks(dashboardResponse.upcoming_tasks || []);
+
+      toast({
+        title: "Dashboard loaded",
+        description: "Your teacher dashboard has been updated.",
+      });
+    } catch (error: any) {
+      console.error("Error loading dashboard data:", error);
+      toast({
+        title: "Error loading dashboard",
+        description: "Failed to load dashboard data. Using demo data.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleAddClass = () => {
     if (!newClass.name || !newClass.code) {
@@ -325,15 +355,16 @@ export default function TeacherDashboard() {
           </div>
 
           <div className="ml-auto flex items-center space-x-4">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Search students, classes..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-64 pl-10"
-              />
-            </div>
+            <SearchBar
+              placeholder="Search students, classes..."
+              value={studentSearch.query}
+              onChange={studentSearch.setQuery}
+              filters={studentFilters}
+              selectedFilters={selectedStudentFilters}
+              onFilterChange={setSelectedStudentFilters}
+              resultsCount={studentSearch.filteredData.length}
+              className="w-80"
+            />
 
             <NotificationDropdown />
 
@@ -356,10 +387,13 @@ export default function TeacherDashboard() {
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
                     <p className="text-sm font-medium leading-none">
-                      Prof. Sarah Johnson
+                      {currentUser
+                        ? `${currentUser.first_name} ${currentUser.last_name}`.trim() ||
+                          currentUser.username
+                        : "Teacher User"}
                     </p>
                     <p className="text-xs leading-none text-muted-foreground">
-                      Mathematics Department
+                      {currentUser?.department || "Department"}
                     </p>
                   </div>
                 </DropdownMenuLabel>
@@ -368,7 +402,7 @@ export default function TeacherDashboard() {
                   <Settings className="mr-2 h-4 w-4" />
                   <span>Settings</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem>
+                <DropdownMenuItem onClick={logout}>
                   <LogOut className="mr-2 h-4 w-4" />
                   <span>Log out</span>
                 </DropdownMenuItem>
@@ -426,7 +460,8 @@ export default function TeacherDashboard() {
               <div>
                 <h1 className="text-3xl font-bold">Teacher Dashboard</h1>
                 <p className="text-muted-foreground">
-                  Welcome back, Prof. Johnson! Here's your teaching overview.
+                  Welcome back, {currentUser?.first_name || "Professor"}! Here's
+                  your teaching overview.
                 </p>
               </div>
               <Button onClick={handleCreateAssignment}>
@@ -516,44 +551,46 @@ export default function TeacherDashboard() {
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-4">
-                        {activeTasks.map((task) => (
-                          <div
-                            key={task.id}
-                            className="flex items-center space-x-4"
-                          >
+                        {(tasks.filter((task) => !task.completed) || []).map(
+                          (task) => (
                             <div
-                              className={`w-2 h-2 rounded-full ${
-                                task.priority === "high"
-                                  ? "bg-red-500"
-                                  : task.priority === "medium"
-                                  ? "bg-yellow-500"
-                                  : "bg-green-500"
-                              }`}
-                            />
-                            <div className="flex-1 space-y-1">
-                              <p className="text-sm font-medium leading-none">
-                                {task.title}
-                              </p>
-                              <div className="flex items-center space-x-2">
-                                <Clock className="h-3 w-3 text-muted-foreground" />
-                                <p className="text-xs text-muted-foreground">
-                                  {task.dueDate}
-                                </p>
-                              </div>
-                            </div>
-                            <Badge
-                              variant={
-                                task.priority === "high"
-                                  ? "destructive"
-                                  : task.priority === "medium"
-                                  ? "default"
-                                  : "secondary"
-                              }
+                              key={task.id}
+                              className="flex items-center space-x-4"
                             >
-                              {task.priority}
-                            </Badge>
-                          </div>
-                        ))}
+                              <div
+                                className={`w-2 h-2 rounded-full ${
+                                  task.priority === "high"
+                                    ? "bg-red-500"
+                                    : task.priority === "medium"
+                                    ? "bg-yellow-500"
+                                    : "bg-green-500"
+                                }`}
+                              />
+                              <div className="flex-1 space-y-1">
+                                <p className="text-sm font-medium leading-none">
+                                  {task.title}
+                                </p>
+                                <div className="flex items-center space-x-2">
+                                  <Clock className="h-3 w-3 text-muted-foreground" />
+                                  <p className="text-xs text-muted-foreground">
+                                    {task.dueDate}
+                                  </p>
+                                </div>
+                              </div>
+                              <Badge
+                                variant={
+                                  task.priority === "high"
+                                    ? "destructive"
+                                    : task.priority === "medium"
+                                    ? "default"
+                                    : "secondary"
+                                }
+                              >
+                                {task.priority}
+                              </Badge>
+                            </div>
+                          )
+                        )}
                       </div>
                     </CardContent>
                   </Card>
@@ -892,42 +929,43 @@ export default function TeacherDashboard() {
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-4">
-                        {activeTasks
-                          .filter(
+                        {(
+                          tasks.filter(
                             (task) =>
-                              task.priority === "high" ||
-                              task.priority === "medium"
-                          )
-                          .map((task) => (
-                            <div
-                              key={task.id}
-                              className="flex items-center justify-between p-3 border rounded-lg"
-                            >
-                              <div className="flex items-center space-x-3">
-                                <div
-                                  className={`w-3 h-3 rounded-full ${
-                                    task.priority === "high"
-                                      ? "bg-red-500"
-                                      : "bg-yellow-500"
-                                  }`}
-                                />
-                                <div>
-                                  <p className="text-sm font-medium">
-                                    {task.title}
-                                  </p>
-                                  <p className="text-xs text-muted-foreground">
-                                    Due: {task.dueDate}
-                                  </p>
-                                </div>
+                              !task.completed &&
+                              (task.priority === "high" ||
+                                task.priority === "medium")
+                          ) || []
+                        ).map((task) => (
+                          <div
+                            key={task.id}
+                            className="flex items-center justify-between p-3 border rounded-lg"
+                          >
+                            <div className="flex items-center space-x-3">
+                              <div
+                                className={`w-3 h-3 rounded-full ${
+                                  task.priority === "high"
+                                    ? "bg-red-500"
+                                    : "bg-yellow-500"
+                                }`}
+                              />
+                              <div>
+                                <p className="text-sm font-medium">
+                                  {task.title}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  Due: {task.dueDate}
+                                </p>
                               </div>
-                              <Button
-                                size="sm"
-                                onClick={() => handleCompleteTask(task.id)}
-                              >
-                                Complete
-                              </Button>
                             </div>
-                          ))}
+                            <Button
+                              size="sm"
+                              onClick={() => handleCompleteTask(task.id)}
+                            >
+                              Complete
+                            </Button>
+                          </div>
+                        ))}
                       </div>
                     </CardContent>
                   </Card>

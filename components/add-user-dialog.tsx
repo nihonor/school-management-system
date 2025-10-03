@@ -28,6 +28,7 @@ import { UserPlus } from "lucide-react";
 
 export function AddUserDialog() {
   const [open, setOpen] = useState(false);
+  const [createdPassword, setCreatedPassword] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -68,6 +69,8 @@ export function AddUserDialog() {
         lastLogin: "Never",
       });
 
+      setCreatedPassword(created?.temp_password ?? null);
+
       addNotification({
         title: "User Added",
         message: `${formData.name} has been added (ID: ${
@@ -92,7 +95,7 @@ export function AddUserDialog() {
     }
 
     setFormData({ name: "", email: "", role: "", department: "" });
-    setOpen(false);
+    // Keep dialog open to show password if available
   };
 
   return (
@@ -182,6 +185,46 @@ export function AddUserDialog() {
             <Button type="submit">Add User</Button>
           </DialogFooter>
         </form>
+
+        {createdPassword && (
+          <div className="mt-4 rounded-md border p-3">
+            <p className="mb-2 text-sm">Temporary password:</p>
+            <div className="flex items-center gap-2">
+              <Input readOnly value={createdPassword} />
+              <Button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(createdPassword);
+                    addNotification({
+                      title: "Copied",
+                      message: "Password copied to clipboard",
+                      type: "success",
+                    });
+                  } catch {
+                    addNotification({
+                      title: "Copy failed",
+                      message: "Could not copy password",
+                      type: "warning",
+                    });
+                  }
+                }}
+              >
+                Copy
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setCreatedPassword(null);
+                  setOpen(false);
+                }}
+              >
+                Done
+              </Button>
+            </div>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

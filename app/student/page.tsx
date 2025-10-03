@@ -1,11 +1,17 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,10 +19,17 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Progress } from "@/components/ui/progress"
+} from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Progress } from "@/components/ui/progress";
 import {
   Dialog,
   DialogContent,
@@ -25,7 +38,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogClose,
-} from "@/components/ui/dialog"
+} from "@/components/ui/dialog";
 import {
   GraduationCap,
   BookOpen,
@@ -42,264 +55,261 @@ import {
   TrendingUp,
   Award,
   AlertCircle,
-} from "lucide-react"
-import Link from "next/link"
-import { useNotificationStore } from "@/lib/store"
-import { API_BASE_URL } from "@/lib/api"
-import { NotificationDropdown } from "@/components/notification-dropdown"
+  Loader2,
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useNotificationStore } from "@/lib/store";
+import { api, setAuthToken } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
+import { useAssignmentSearch } from "@/hooks/use-search";
+import { SearchBar } from "@/components/search-bar";
+import { NotificationDropdown } from "@/components/notification-dropdown";
 
 export default function StudentDashboard() {
-  const [searchQuery, setSearchQuery] = useState("")
-  const [assignmentOpen, setAssignmentOpen] = useState(false)
-  const [selectedAssignment, setSelectedAssignment] = useState<any | null>(null)
-  const [assignments, setAssignments] = useState([
-    {
-      id: 1,
-      course: "MATH301",
-      title: "Final Exam",
-      dueDate: "Dec 22, 2024",
-      type: "Exam",
-      priority: "high" as const,
-      submitted: false,
-    },
-    {
-      id: 2,
-      course: "CS101",
-      title: "Final Project Submission",
-      dueDate: "Dec 20, 2024",
-      type: "Project",
-      priority: "high" as const,
-      submitted: false,
-    },
-    {
-      id: 3,
-      course: "ENG201",
-      title: "Research Paper",
-      dueDate: "Dec 25, 2024",
-      type: "Assignment",
-      priority: "medium" as const,
-      submitted: false,
-    },
-    {
-      id: 4,
-      course: "PHY150",
-      title: "Lab Report #4",
-      dueDate: "Dec 28, 2024",
-      type: "Report",
-      priority: "low" as const,
-      submitted: false,
-    },
-  ])
+  const [assignmentOpen, setAssignmentOpen] = useState(false);
+  const [selectedAssignment, setSelectedAssignment] = useState<any | null>(
+    null
+  );
+  const [loading, setLoading] = useState(true);
+  const [studentId, setStudentId] = useState<number | null>(null);
 
-  const addNotification = useNotificationStore((state) => state.addNotification)
+  // Dashboard data states
+  const [dashboardData, setDashboardData] = useState<any>({
+    gpa: "0.00",
+    enrolled_courses: 0,
+    attendance_rate: "0%",
+    pending_fees: "$0",
+    recent_grades: [],
+    upcoming_assignments: [],
+    announcements: [],
+  });
+  const [enrolledCourses, setEnrolledCourses] = useState<any[]>([]);
+  const [recentGrades, setRecentGrades] = useState<any[]>([]);
+
+  const router = useRouter();
+  const { toast } = useToast();
+  const { user: currentUser, logout, requireAuth } = useAuth();
+  const addNotification = useNotificationStore(
+    (state) => state.addNotification
+  );
+
+  // Enhanced search for assignments
+  const assignmentSearch = useAssignmentSearch(
+    dashboardData.upcoming_assignments || []
+  );
+  const assignmentFilters = [
+    { label: "High Priority", value: "high" },
+    { label: "Medium Priority", value: "medium" },
+    { label: "Low Priority", value: "low" },
+    { label: "Submitted", value: "submitted" },
+    { label: "Pending", value: "pending" },
+  ];
+  const [selectedAssignmentFilters, setSelectedAssignmentFilters] = useState<
+    string[]
+  >([]);
+
+  useEffect(() => {
+    // Check authentication with new hook
+    if (!requireAuth(["student"])) {
+      return;
+    }
+
+    // For demo purposes, use student ID 1 (first student from sample data)
+    setStudentId(1);
+    loadDashboardData();
+  }, [requireAuth]);
+
+  const loadDashboardData = async () => {
+    if (!studentId && studentId !== 1) {
+      // Use default student ID for demo
+      const defaultStudentId = 1;
+      setStudentId(defaultStudentId);
+
+      try {
+        setLoading(true);
+
+        // Load dashboard data in parallel
+        const [dashboardResponse, coursesResponse, gradesResponse] =
+          await Promise.all([
+            api.getStudentDashboard(defaultStudentId).catch(() => ({
+              gpa: "3.85",
+              enrolled_courses: 4,
+              attendance_rate: "94%",
+              pending_fees: "1250",
+              recent_grades: [],
+              upcoming_assignments: [],
+              announcements: [],
+            })),
+            api.getStudentCourses(defaultStudentId).catch(() => []),
+            api.getStudentGrades(defaultStudentId).catch(() => []),
+          ]);
+
+        setDashboardData(dashboardResponse);
+        setEnrolledCourses(coursesResponse);
+        setRecentGrades(gradesResponse);
+
+        toast({
+          title: "Dashboard loaded",
+          description: "Your student dashboard has been updated.",
+        });
+      } catch (error: any) {
+        console.error("Error loading dashboard data:", error);
+        toast({
+          title: "Error loading dashboard",
+          description: "Failed to load dashboard data. Using demo data.",
+          variant: "destructive",
+        });
+      } finally {
+        setLoading(false);
+      }
+    }
+  };
 
   const handleSubmitAssignment = (assignmentId: number) => {
-    setAssignments((prev) =>
-      prev.map((assignment) => (assignment.id === assignmentId ? { ...assignment, submitted: true } : assignment)),
-    )
+    // Update the assignment in dashboardData
+    const updatedAssignments = dashboardData.upcoming_assignments.map(
+      (assignment: any) =>
+        assignment.id === assignmentId
+          ? { ...assignment, submitted: true }
+          : assignment
+    );
 
-    const assignment = assignments.find((a) => a.id === assignmentId)
+    setDashboardData((prev: any) => ({
+      ...prev,
+      upcoming_assignments: updatedAssignments,
+    }));
+
+    const assignment = dashboardData.upcoming_assignments.find(
+      (a: any) => a.id === assignmentId
+    );
     if (assignment) {
       addNotification({
         title: "Assignment Submitted",
         message: `"${assignment.title}" has been submitted successfully`,
         type: "success",
-      })
+      });
     }
+  };
 
-  }
+  // Filter assignments based on search and filters
+  const filteredAssignments = assignmentSearch.filteredData.filter(
+    (assignment) => {
+      if (selectedAssignmentFilters.length === 0) return true;
+
+      const matchesPriority = selectedAssignmentFilters.includes(
+        assignment.priority
+      );
+      const matchesStatus = selectedAssignmentFilters.includes(
+        assignment.submitted ? "submitted" : "pending"
+      );
+
+      return matchesPriority || matchesStatus;
+    }
+  );
 
   const handleOpenAssignment = (assignment: any) => {
-    setSelectedAssignment(assignment)
-    setAssignmentOpen(true)
+    setSelectedAssignment(assignment);
+    setAssignmentOpen(true);
     addNotification({
       title: "Assignment",
       message: `Opening details for "${assignment.title}"`,
       type: "info",
-    })
-  }
+    });
+  };
 
   const handleDownloadTranscript = async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/student/transcript`, { method: "GET" })
-      if (!res.ok) throw new Error(`Failed with status ${res.status}`)
+      const res = await fetch(`${API_BASE_URL}/api/student/transcript`, {
+        method: "GET",
+      });
+      if (!res.ok) throw new Error(`Failed with status ${res.status}`);
 
-      const blob = await res.blob()
-      const url = window.URL.createObjectURL(blob)
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
 
       // Try to get filename from header, fallback to default
-      const disposition = res.headers.get("content-disposition") || ""
-      const match = disposition.match(/filename=([^;]+)/i)
-      const filename = match ? match[1] : `transcript_${Date.now()}.csv`
+      const disposition = res.headers.get("content-disposition") || "";
+      const match = disposition.match(/filename=([^;]+)/i);
+      const filename = match ? match[1] : `transcript_${Date.now()}.csv`;
 
-      const a = document.createElement("a")
-      a.href = url
-      a.download = filename
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      window.URL.revokeObjectURL(url)
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
 
       addNotification({
         title: "Transcript Downloaded",
         message: "Your official transcript has been downloaded",
         type: "success",
-      })
+      });
     } catch (err: any) {
       addNotification({
         title: "Download Failed",
-        message: err?.message || "Unable to download transcript. Please try again.",
+        message:
+          err?.message || "Unable to download transcript. Please try again.",
         type: "error",
-      })
+      });
     }
-  }
+  };
 
   const handlePayFees = () => {
     addNotification({
       title: "Payment Initiated",
       message: "Fee payment process has been started",
       type: "info",
-    })
-  }
+    });
+  };
 
   const studentStats = [
     {
       title: "Current GPA",
-      value: "3.85",
+      value: dashboardData.gpa,
       description: "Out of 4.0",
       icon: Award,
       color: "text-green-600",
     },
     {
       title: "Enrolled Courses",
-      value: "6",
+      value: dashboardData.enrolled_courses.toString(),
       description: "This semester",
       icon: BookOpen,
       color: "text-blue-600",
     },
     {
       title: "Attendance Rate",
-      value: "94%",
+      value: dashboardData.attendance_rate,
       description: "Overall attendance",
       icon: CheckCircle,
       color: "text-purple-600",
     },
     {
       title: "Pending Fees",
-      value: "$1,250",
+      value: `$${dashboardData.pending_fees}`,
       description: "Due by Dec 30",
       icon: CreditCard,
       color: "text-orange-600",
     },
-  ]
+  ];
 
-  const enrolledCourses = [
-    {
-      id: 1,
-      name: "Advanced Mathematics",
-      code: "MATH301",
-      instructor: "Prof. Sarah Johnson",
-      credits: 3,
-      grade: "A-",
-      attendance: 96,
-      schedule: "Mon, Wed, Fri - 9:00 AM",
-    },
-    {
-      id: 2,
-      name: "Computer Science Fundamentals",
-      code: "CS101",
-      instructor: "Dr. Michael Chen",
-      credits: 4,
-      grade: "A",
-      attendance: 92,
-      schedule: "Tue, Thu - 11:00 AM",
-    },
-    {
-      id: 3,
-      name: "English Literature",
-      code: "ENG201",
-      instructor: "Prof. Emily Davis",
-      credits: 3,
-      grade: "B+",
-      attendance: 88,
-      schedule: "Mon, Wed - 2:00 PM",
-    },
-    {
-      id: 4,
-      name: "Physics Laboratory",
-      code: "PHY150",
-      instructor: "Dr. Robert Wilson",
-      credits: 2,
-      grade: "A-",
-      attendance: 100,
-      schedule: "Fri - 1:00 PM",
-    },
-  ]
+  // Use dynamic data from backend
+  const pendingAssignments =
+    dashboardData.upcoming_assignments?.filter((a: any) => !a.submitted) || [];
 
-  const recentGrades = [
-    {
-      id: 1,
-      course: "MATH301",
-      assignment: "Midterm Exam",
-      grade: "A-",
-      points: "87/100",
-      date: "Dec 15, 2024",
-      feedback: "Excellent work on calculus problems",
-    },
-    {
-      id: 2,
-      course: "CS101",
-      assignment: "Programming Project",
-      grade: "A",
-      points: "95/100",
-      date: "Dec 12, 2024",
-      feedback: "Clean code and good documentation",
-    },
-    {
-      id: 3,
-      course: "ENG201",
-      assignment: "Essay Analysis",
-      grade: "B+",
-      points: "82/100",
-      date: "Dec 10, 2024",
-      feedback: "Good analysis, needs more depth",
-    },
-    {
-      id: 4,
-      course: "PHY150",
-      assignment: "Lab Report #3",
-      grade: "A-",
-      points: "88/100",
-      date: "Dec 8, 2024",
-      feedback: "Accurate measurements and conclusions",
-    },
-  ]
-
-  const announcements = [
-    {
-      id: 1,
-      title: "Winter Break Schedule",
-      content: "Classes will resume on January 15, 2025",
-      date: "Dec 16, 2024",
-      priority: "info",
-    },
-    {
-      id: 2,
-      title: "Library Extended Hours",
-      content: "Library will be open 24/7 during finals week",
-      date: "Dec 15, 2024",
-      priority: "info",
-    },
-    {
-      id: 3,
-      title: "Fee Payment Reminder",
-      content: "Semester fees are due by December 30, 2024",
-      date: "Dec 14, 2024",
-      priority: "warning",
-    },
-  ]
-
-  const pendingAssignments = assignments.filter((a) => !a.submitted)
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="flex items-center space-x-2">
+          <Loader2 className="h-6 w-6 animate-spin" />
+          <span>Loading dashboard...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -315,23 +325,30 @@ export default function StudentDashboard() {
           </div>
 
           <div className="ml-auto flex items-center space-x-4">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Search courses, assignments..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-64 pl-10"
-              />
-            </div>
+            <SearchBar
+              placeholder="Search assignments, courses..."
+              value={assignmentSearch.query}
+              onChange={assignmentSearch.setQuery}
+              filters={assignmentFilters}
+              selectedFilters={selectedAssignmentFilters}
+              onFilterChange={setSelectedAssignmentFilters}
+              resultsCount={filteredAssignments.length}
+              className="w-80"
+            />
 
             <NotificationDropdown />
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                <Button
+                  variant="ghost"
+                  className="relative h-8 w-8 rounded-full"
+                >
                   <Avatar className="h-8 w-8">
-                    <AvatarImage src="/placeholder.svg?height=32&width=32" alt="Student" />
+                    <AvatarImage
+                      src="/placeholder.svg?height=32&width=32"
+                      alt="Student"
+                    />
                     <AvatarFallback>ST</AvatarFallback>
                   </Avatar>
                 </Button>
@@ -339,8 +356,15 @@ export default function StudentDashboard() {
               <DropdownMenuContent className="w-56" align="end" forceMount>
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium leading-none">Alex Johnson</p>
-                    <p className="text-xs leading-none text-muted-foreground">Student ID: STU2024001</p>
+                    <p className="text-sm font-medium leading-none">
+                      {currentUser
+                        ? `${currentUser.first_name} ${currentUser.last_name}`.trim() ||
+                          currentUser.username
+                        : "Student User"}
+                    </p>
+                    <p className="text-xs leading-none text-muted-foreground">
+                      {currentUser?.email || "student@school.edu"}
+                    </p>
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
@@ -348,7 +372,7 @@ export default function StudentDashboard() {
                   <Settings className="mr-2 h-4 w-4" />
                   <span>Settings</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem>
+                <DropdownMenuItem onClick={logout}>
                   <LogOut className="mr-2 h-4 w-4" />
                   <span>Log out</span>
                 </DropdownMenuItem>
@@ -362,7 +386,10 @@ export default function StudentDashboard() {
         {/* Sidebar */}
         <aside className="w-64 border-r border-border bg-card">
           <nav className="space-y-2 p-4">
-            <Button variant="ghost" className="w-full justify-start bg-primary/10 text-primary">
+            <Button
+              variant="ghost"
+              className="w-full justify-start bg-primary/10 text-primary"
+            >
               <TrendingUp className="mr-2 h-4 w-4" />
               Dashboard
             </Button>
@@ -406,7 +433,10 @@ export default function StudentDashboard() {
             <div className="flex items-center justify-between">
               <div>
                 <h1 className="text-3xl font-bold">Student Dashboard</h1>
-                <p className="text-muted-foreground">Welcome back, Alex! Here's your academic overview.</p>
+                <p className="text-muted-foreground">
+                  Welcome back, {currentUser?.first_name || "Student"}! Here's
+                  your academic overview.
+                </p>
               </div>
               <Button onClick={handleDownloadTranscript}>
                 <Download className="mr-2 h-4 w-4" />
@@ -419,16 +449,24 @@ export default function StudentDashboard() {
               {studentStats.map((stat, index) => (
                 <Card
                   key={index}
-                  className={index === 3 ? "cursor-pointer hover:shadow-md transition-shadow" : ""}
+                  className={
+                    index === 3
+                      ? "cursor-pointer hover:shadow-md transition-shadow"
+                      : ""
+                  }
                   onClick={index === 3 ? handlePayFees : undefined}
                 >
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">{stat.title}</CardTitle>
+                    <CardTitle className="text-sm font-medium">
+                      {stat.title}
+                    </CardTitle>
                     <stat.icon className={`h-4 w-4 ${stat.color}`} />
                   </CardHeader>
                   <CardContent>
                     <div className="text-2xl font-bold">{stat.value}</div>
-                    <p className="text-xs text-muted-foreground">{stat.description}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {stat.description}
+                    </p>
                     {index === 3 && (
                       <Button size="sm" className="mt-2 w-full">
                         Pay Now
@@ -454,35 +492,50 @@ export default function StudentDashboard() {
                   <Card>
                     <CardHeader>
                       <CardTitle>Recent Grades</CardTitle>
-                      <CardDescription>Your latest assignment and exam results</CardDescription>
+                      <CardDescription>
+                        Your latest assignment and exam results
+                      </CardDescription>
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-4">
-                        {recentGrades.slice(0, 4).map((grade) => (
-                          <div key={grade.id} className="flex items-center justify-between">
-                            <div className="space-y-1">
-                              <p className="text-sm font-medium">{grade.assignment}</p>
-                              <div className="flex items-center space-x-2">
-                                <Badge variant="outline">{grade.course}</Badge>
-                                <span className="text-xs text-muted-foreground">{grade.date}</span>
+                        {(dashboardData.recent_grades || [])
+                          .slice(0, 4)
+                          .map((grade: any) => (
+                            <div
+                              key={grade.id}
+                              className="flex items-center justify-between"
+                            >
+                              <div className="space-y-1">
+                                <p className="text-sm font-medium">
+                                  {grade.assignment}
+                                </p>
+                                <div className="flex items-center space-x-2">
+                                  <Badge variant="outline">
+                                    {grade.course}
+                                  </Badge>
+                                  <span className="text-xs text-muted-foreground">
+                                    {grade.date}
+                                  </span>
+                                </div>
                               </div>
-                            </div>
-                            <div className="text-right">
-                              <Badge
-                                variant={
-                                  grade.grade.startsWith("A")
-                                    ? "default"
-                                    : grade.grade.startsWith("B")
+                              <div className="text-right">
+                                <Badge
+                                  variant={
+                                    grade.grade.startsWith("A")
+                                      ? "default"
+                                      : grade.grade.startsWith("B")
                                       ? "secondary"
                                       : "outline"
-                                }
-                              >
-                                {grade.grade}
-                              </Badge>
-                              <p className="text-xs text-muted-foreground mt-1">{grade.points}</p>
+                                  }
+                                >
+                                  {grade.grade}
+                                </Badge>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  {grade.points}
+                                </p>
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          ))}
                       </div>
                     </CardContent>
                   </Card>
@@ -491,28 +544,39 @@ export default function StudentDashboard() {
                   <Card>
                     <CardHeader>
                       <CardTitle>Upcoming Assignments</CardTitle>
-                      <CardDescription>Deadlines and important dates</CardDescription>
+                      <CardDescription>
+                        Deadlines and important dates
+                      </CardDescription>
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-4">
                         {pendingAssignments.map((assignment) => (
-                          <div key={assignment.id} className="flex items-center space-x-4">
+                          <div
+                            key={assignment.id}
+                            className="flex items-center space-x-4"
+                          >
                             <div
                               className={`w-2 h-2 rounded-full ${
                                 assignment.priority === "high"
                                   ? "bg-red-500"
                                   : assignment.priority === "medium"
-                                    ? "bg-yellow-500"
-                                    : "bg-green-500"
+                                  ? "bg-yellow-500"
+                                  : "bg-green-500"
                               }`}
                             />
                             <div className="flex-1 space-y-1">
-                              <p className="text-sm font-medium leading-none">{assignment.title}</p>
+                              <p className="text-sm font-medium leading-none">
+                                {assignment.title}
+                              </p>
                               <div className="flex items-center space-x-2">
-                                <Badge variant="outline">{assignment.course}</Badge>
+                                <Badge variant="outline">
+                                  {assignment.course}
+                                </Badge>
                                 <div className="flex items-center space-x-1">
                                   <Clock className="h-3 w-3 text-muted-foreground" />
-                                  <p className="text-xs text-muted-foreground">{assignment.dueDate}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {assignment.dueDate}
+                                  </p>
                                 </div>
                               </div>
                             </div>
@@ -527,26 +591,39 @@ export default function StudentDashboard() {
                   <Card className="lg:col-span-2">
                     <CardHeader>
                       <CardTitle>Announcements</CardTitle>
-                      <CardDescription>Important updates and notifications</CardDescription>
+                      <CardDescription>
+                        Important updates and notifications
+                      </CardDescription>
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-4">
-                        {announcements.map((announcement) => (
-                          <div key={announcement.id} className="flex items-start space-x-4 p-4 border rounded-lg">
-                            <div className="mt-1">
-                              {announcement.priority === "warning" ? (
-                                <AlertCircle className="h-4 w-4 text-yellow-500" />
-                              ) : (
-                                <Bell className="h-4 w-4 text-blue-500" />
-                              )}
+                        {(dashboardData.announcements || []).map(
+                          (announcement: any) => (
+                            <div
+                              key={announcement.id}
+                              className="flex items-start space-x-4 p-4 border rounded-lg"
+                            >
+                              <div className="mt-1">
+                                {announcement.priority === "warning" ? (
+                                  <AlertCircle className="h-4 w-4 text-yellow-500" />
+                                ) : (
+                                  <Bell className="h-4 w-4 text-blue-500" />
+                                )}
+                              </div>
+                              <div className="flex-1 space-y-1">
+                                <p className="text-sm font-medium">
+                                  {announcement.title}
+                                </p>
+                                <p className="text-sm text-muted-foreground">
+                                  {announcement.content}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  {announcement.date}
+                                </p>
+                              </div>
                             </div>
-                            <div className="flex-1 space-y-1">
-                              <p className="text-sm font-medium">{announcement.title}</p>
-                              <p className="text-sm text-muted-foreground">{announcement.content}</p>
-                              <p className="text-xs text-muted-foreground">{announcement.date}</p>
-                            </div>
-                          </div>
-                        ))}
+                          )
+                        )}
                       </div>
                     </CardContent>
                   </Card>
@@ -557,12 +634,17 @@ export default function StudentDashboard() {
                 <Card>
                   <CardHeader>
                     <CardTitle>Enrolled Courses</CardTitle>
-                    <CardDescription>Your current semester courses</CardDescription>
+                    <CardDescription>
+                      Your current semester courses
+                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {enrolledCourses.map((course) => (
-                        <Card key={course.id} className="hover:shadow-md transition-shadow">
+                        <Card
+                          key={course.id}
+                          className="hover:shadow-md transition-shadow"
+                        >
                           <CardHeader className="pb-3">
                             <div className="flex items-center justify-between">
                               <Badge variant="outline">{course.code}</Badge>
@@ -571,15 +653,19 @@ export default function StudentDashboard() {
                                   course.grade.startsWith("A")
                                     ? "default"
                                     : course.grade.startsWith("B")
-                                      ? "secondary"
-                                      : "outline"
+                                    ? "secondary"
+                                    : "outline"
                                 }
                               >
                                 {course.grade}
                               </Badge>
                             </div>
-                            <CardTitle className="text-lg">{course.name}</CardTitle>
-                            <CardDescription>{course.instructor}</CardDescription>
+                            <CardTitle className="text-lg">
+                              {course.name}
+                            </CardTitle>
+                            <CardDescription>
+                              {course.instructor}
+                            </CardDescription>
                           </CardHeader>
                           <CardContent>
                             <div className="space-y-3">
@@ -592,7 +678,10 @@ export default function StudentDashboard() {
                                   <span>Attendance</span>
                                   <span>{course.attendance}%</span>
                                 </div>
-                                <Progress value={course.attendance} className="h-2" />
+                                <Progress
+                                  value={course.attendance}
+                                  className="h-2"
+                                />
                               </div>
                             </div>
                           </CardContent>
@@ -609,14 +698,17 @@ export default function StudentDashboard() {
                     <div className="flex items-center justify-between">
                       <div>
                         <CardTitle>Grade Report</CardTitle>
-                        <CardDescription>Detailed view of all your grades</CardDescription>
+                        <CardDescription>
+                          Detailed view of all your grades
+                        </CardDescription>
                       </div>
                       <Button
                         variant="outline"
                         onClick={() =>
                           addNotification({
                             title: "Grades Exported",
-                            message: "Your grade report has been exported successfully",
+                            message:
+                              "Your grade report has been exported successfully",
                             type: "success",
                           })
                         }
@@ -639,20 +731,25 @@ export default function StudentDashboard() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {recentGrades.map((grade) => (
+                        {(recentGrades.length > 0
+                          ? recentGrades
+                          : dashboardData.recent_grades || []
+                        ).map((grade: any) => (
                           <TableRow key={grade.id}>
                             <TableCell>
                               <Badge variant="outline">{grade.course}</Badge>
                             </TableCell>
-                            <TableCell className="font-medium">{grade.assignment}</TableCell>
+                            <TableCell className="font-medium">
+                              {grade.assignment}
+                            </TableCell>
                             <TableCell>
                               <Badge
                                 variant={
                                   grade.grade.startsWith("A")
                                     ? "default"
                                     : grade.grade.startsWith("B")
-                                      ? "secondary"
-                                      : "outline"
+                                    ? "secondary"
+                                    : "outline"
                                 }
                               >
                                 {grade.grade}
@@ -660,7 +757,9 @@ export default function StudentDashboard() {
                             </TableCell>
                             <TableCell>{grade.points}</TableCell>
                             <TableCell>{grade.date}</TableCell>
-                            <TableCell className="max-w-xs truncate">{grade.feedback}</TableCell>
+                            <TableCell className="max-w-xs truncate">
+                              {grade.feedback}
+                            </TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
@@ -679,7 +778,11 @@ export default function StudentDashboard() {
                     <CardContent>
                       <div className="space-y-4">
                         {pendingAssignments
-                          .filter((assignment) => assignment.priority === "high" || assignment.priority === "medium")
+                          .filter(
+                            (assignment) =>
+                              assignment.priority === "high" ||
+                              assignment.priority === "medium"
+                          )
                           .map((assignment) => (
                             <div
                               key={assignment.id}
@@ -688,14 +791,22 @@ export default function StudentDashboard() {
                               <div className="flex items-center space-x-3">
                                 <div
                                   className={`w-3 h-3 rounded-full ${
-                                    assignment.priority === "high" ? "bg-red-500" : "bg-yellow-500"
+                                    assignment.priority === "high"
+                                      ? "bg-red-500"
+                                      : "bg-yellow-500"
                                   }`}
                                 />
                                 <div>
-                                  <p className="text-sm font-medium">{assignment.title}</p>
+                                  <p className="text-sm font-medium">
+                                    {assignment.title}
+                                  </p>
                                   <div className="flex items-center space-x-2">
-                                    <Badge variant="outline">{assignment.course}</Badge>
-                                    <p className="text-xs text-muted-foreground">Due: {assignment.dueDate}</p>
+                                    <Badge variant="outline">
+                                      {assignment.course}
+                                    </Badge>
+                                    <p className="text-xs text-muted-foreground">
+                                      Due: {assignment.dueDate}
+                                    </p>
                                   </div>
                                 </div>
                               </div>
@@ -704,11 +815,18 @@ export default function StudentDashboard() {
                                   size="sm"
                                   variant="outline"
                                   className="bg-transparent"
-                                  onClick={() => handleOpenAssignment(assignment)}
+                                  onClick={() =>
+                                    handleOpenAssignment(assignment)
+                                  }
                                 >
                                   Open
                                 </Button>
-                                <Button size="sm" onClick={() => handleSubmitAssignment(assignment.id)}>
+                                <Button
+                                  size="sm"
+                                  onClick={() =>
+                                    handleSubmitAssignment(assignment.id)
+                                  }
+                                >
                                   Submit
                                 </Button>
                               </div>
@@ -721,7 +839,9 @@ export default function StudentDashboard() {
                   <Card>
                     <CardHeader>
                       <CardTitle>Assignment Calendar</CardTitle>
-                      <CardDescription>Your assignment schedule</CardDescription>
+                      <CardDescription>
+                        Your assignment schedule
+                      </CardDescription>
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-4">
@@ -739,15 +859,24 @@ export default function StudentDashboard() {
                             <div
                               key={i}
                               className={`aspect-square flex items-center justify-center text-sm border rounded cursor-pointer hover:bg-muted transition-colors ${
-                                i === 15 || i === 17 || i === 20 || i === 23 ? "bg-primary text-primary-foreground" : ""
+                                i === 15 || i === 17 || i === 20 || i === 23
+                                  ? "bg-primary text-primary-foreground"
+                                  : ""
                               }`}
                               onClick={() => {
-                                if (i === 15 || i === 17 || i === 20 || i === 23) {
+                                if (
+                                  i === 15 ||
+                                  i === 17 ||
+                                  i === 20 ||
+                                  i === 23
+                                ) {
                                   addNotification({
                                     title: "Assignment Due",
-                                    message: `You have an assignment due on ${i + 1}th`,
+                                    message: `You have an assignment due on ${
+                                      i + 1
+                                    }th`,
                                     type: "info",
-                                  })
+                                  });
                                 }
                               }}
                             >
@@ -766,27 +895,39 @@ export default function StudentDashboard() {
               <DialogContent>
                 <UIDialogHeader>
                   <DialogTitle>
-                    {selectedAssignment ? selectedAssignment.title : "Assignment"}
+                    {selectedAssignment
+                      ? selectedAssignment.title
+                      : "Assignment"}
                   </DialogTitle>
-                  <DialogDescription>View details for this assignment.</DialogDescription>
+                  <DialogDescription>
+                    View details for this assignment.
+                  </DialogDescription>
                 </UIDialogHeader>
                 <div className="space-y-4 py-2">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-1 text-sm">
                       <div className="text-muted-foreground">Course</div>
-                      <div className="font-medium">{selectedAssignment?.course ?? "—"}</div>
+                      <div className="font-medium">
+                        {selectedAssignment?.course ?? "—"}
+                      </div>
                     </div>
                     <div className="space-y-1 text-sm">
                       <div className="text-muted-foreground">Due Date</div>
-                      <div className="font-medium">{selectedAssignment?.dueDate ?? "—"}</div>
+                      <div className="font-medium">
+                        {selectedAssignment?.dueDate ?? "—"}
+                      </div>
                     </div>
                     <div className="space-y-1 text-sm">
                       <div className="text-muted-foreground">Type</div>
-                      <div className="font-medium">{selectedAssignment?.type ?? "—"}</div>
+                      <div className="font-medium">
+                        {selectedAssignment?.type ?? "—"}
+                      </div>
                     </div>
                     <div className="space-y-1 text-sm">
                       <div className="text-muted-foreground">Priority</div>
-                      <div className="font-medium capitalize">{selectedAssignment?.priority ?? "—"}</div>
+                      <div className="font-medium capitalize">
+                        {selectedAssignment?.priority ?? "—"}
+                      </div>
                     </div>
                   </div>
                   <div className="space-y-2 text-sm">
@@ -794,7 +935,9 @@ export default function StudentDashboard() {
                     <ul className="list-disc pl-5 space-y-1">
                       <li>Ensure your submission is in PDF format.</li>
                       <li>Show all your work for full credit.</li>
-                      <li>Name your file as: LastName_FirstName_Assignment.pdf</li>
+                      <li>
+                        Name your file as: LastName_FirstName_Assignment.pdf
+                      </li>
                     </ul>
                   </div>
                 </div>
@@ -803,10 +946,14 @@ export default function StudentDashboard() {
                     <Button variant="outline">Close</Button>
                   </DialogClose>
                   {selectedAssignment && (
-                    <Button onClick={() => {
-                      handleSubmitAssignment(selectedAssignment.id)
-                      setAssignmentOpen(false)
-                    }}>Submit</Button>
+                    <Button
+                      onClick={() => {
+                        handleSubmitAssignment(selectedAssignment.id);
+                        setAssignmentOpen(false);
+                      }}
+                    >
+                      Submit
+                    </Button>
                   )}
                 </DialogFooter>
               </DialogContent>
@@ -815,5 +962,5 @@ export default function StudentDashboard() {
         </main>
       </div>
     </div>
-  )
+  );
 }

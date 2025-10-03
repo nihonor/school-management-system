@@ -110,7 +110,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/20 via-background to-accent/20 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-primary/20 via-background to-accent/20 flex items-center justify-center p-4 relative">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex items-center justify-center space-x-2 mb-4">
@@ -206,6 +206,14 @@ export default function LoginPage() {
           </div>
         </CardContent>
       </Card>
+      {isLoading && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/60 backdrop-blur-sm">
+          <div className="flex items-center gap-3 rounded-md border bg-card px-4 py-3 shadow">
+            <Loader2 className="h-5 w-5 animate-spin" />
+            <span>Signing you in...</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -39,18 +39,47 @@ import {
   XCircle,
 } from "lucide-react";
 import { useNotificationStore } from "@/lib/store";
+import { useAuth } from "@/hooks/use-auth";
+import { useSearch } from "@/hooks/use-search";
+import { SearchBar } from "@/components/search-bar";
 import { api } from "@/lib/api";
 import Dashboard from "./dashboard";
 
 export default function HODPage() {
-  const [searchQuery, setSearchQuery] = useState("");
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
   const [approvals, setApprovals] = useState<any[]>([]);
   const [reports, setReports] = useState<any[]>([]);
   const [allocations, setAllocations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const { user: currentUser, logout, requireAuth } = useAuth();
+
+  // Enhanced search for approvals
+  const approvalSearch = useSearch({
+    data: approvals,
+    searchFields: ["type", "requester", "department"],
+  });
+  const approvalFilters = [
+    { label: "Pending", value: "pending" },
+    { label: "Approved", value: "approved" },
+    { label: "Rejected", value: "rejected" },
+    { label: "Course Requests", value: "course" },
+    { label: "Faculty Requests", value: "faculty" },
+  ];
+  const [selectedApprovalFilters, setSelectedApprovalFilters] = useState<
+    string[]
+  >([]);
+
+  const addNotification = useNotificationStore(
+    (state) => state.addNotification
+  );
+
   useEffect(() => {
+    // Check authentication with new hook
+    if (!requireAuth(["hod"])) {
+      return;
+    }
+
     let mounted = true;
     (async () => {
       try {
@@ -70,7 +99,16 @@ export default function HODPage() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [requireAuth]);
+
+  // Filter approvals based on search and filters
+  const filteredApprovals = approvalSearch.filteredData.filter((approval) => {
+    if (selectedApprovalFilters.length === 0) return true;
+    return (
+      selectedApprovalFilters.includes(approval.status) ||
+      selectedApprovalFilters.includes(approval.type)
+    );
+  });
 
   const departmentStats = [
     {

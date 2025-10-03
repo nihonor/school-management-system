@@ -1,10 +1,33 @@
-"use client"
+"use client";
 
-import { useState, useMemo } from "react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
+import { useState, useMemo } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,9 +35,16 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+} from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   Users,
   GraduationCap,
@@ -31,43 +61,121 @@ import {
   Download,
   Edit,
   Trash2,
-} from "lucide-react"
-import Link from "next/link"
-import { useUserStore } from "@/lib/store"
-import { AddUserDialog } from "@/components/add-user-dialog"
-import { NotificationDropdown } from "@/components/notification-dropdown"
+} from "lucide-react";
+import Link from "next/link";
+import { useUserStore } from "@/lib/store";
+import { api } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
+import { AddUserDialog } from "@/components/add-user-dialog";
+import { NotificationDropdown } from "@/components/notification-dropdown";
 
 export default function UserManagement() {
-  const [searchQuery, setSearchQuery] = useState("")
-  const [roleFilter, setRoleFilter] = useState("all")
-  const [statusFilter, setStatusFilter] = useState("all")
+  const [searchQuery, setSearchQuery] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
 
-  const { users, updateUser, deleteUser } = useUserStore()
+  const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<any | null>(null);
+  const [editRole, setEditRole] = useState<string>("");
+  const [editDept, setEditDept] = useState<string>("");
+
+  const { users, updateUser, deleteUser } = useUserStore();
+  const { toast } = useToast();
 
   const filteredUsers = useMemo(() => {
     return users.filter((user) => {
       const matchesSearch =
         user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         user.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        user.department.toLowerCase().includes(searchQuery.toLowerCase())
+        user.department.toLowerCase().includes(searchQuery.toLowerCase());
 
-      const matchesRole = roleFilter === "all" || user.role === roleFilter
-      const matchesStatus = statusFilter === "all" || user.status === statusFilter
+      const matchesRole = roleFilter === "all" || user.role === roleFilter;
+      const matchesStatus =
+        statusFilter === "all" || user.status === statusFilter;
 
-      return matchesSearch && matchesRole && matchesStatus
-    })
-  }, [users, searchQuery, roleFilter, statusFilter])
+      return matchesSearch && matchesRole && matchesStatus;
+    });
+  }, [users, searchQuery, roleFilter, statusFilter]);
 
   const handleStatusToggle = (userId: number, currentStatus: string) => {
-    const newStatus = currentStatus === "Active" ? "Inactive" : "Active"
-    updateUser(userId, { status: newStatus as any })
-  }
+    const newStatus = currentStatus === "Active" ? "Inactive" : "Active";
+    updateUser(userId, { status: newStatus as any });
+  };
 
   const handleDeleteUser = (userId: number) => {
-    if (confirm("Are you sure you want to delete this user?")) {
-      deleteUser(userId)
+    setSelectedUser(users.find((u) => u.id === userId) || null);
+    setDeleteOpen(true);
+  };
+
+  const handleResetPassword = async (userId: number) => {
+    try {
+      const res = await api.resetUserPassword(userId);
+      const pwd = res?.temp_password;
+      if (pwd) {
+        try {
+          await navigator.clipboard.writeText(pwd);
+        } catch {}
+        toast({
+          title: "Password Reset",
+          description: `Temp password: ${pwd}`,
+        });
+      } else {
+        toast({
+          title: "Password Reset",
+          description: "Temporary password generated.",
+        });
+      }
+    } catch (e: any) {
+      toast({
+        title: "Reset failed",
+        description: e?.message || "Unable to reset password",
+        variant: "destructive",
+      });
     }
-  }
+  };
+
+  const openEditUser = (user: any) => {
+    setSelectedUser(user);
+    setEditRole(user.role || "");
+    setEditDept(user.department || "");
+    setEditOpen(true);
+  };
+
+  const saveEditUser = async () => {
+    if (!selectedUser) return;
+    try {
+      await api.updateUser(selectedUser.id, {
+        role: editRole || selectedUser.role,
+        department: editDept ?? selectedUser.department,
+        is_active: selectedUser.status === "Active",
+      });
+      updateUser(selectedUser.id, {
+        role: (editRole || selectedUser.role) as any,
+        department: editDept ?? selectedUser.department,
+      } as any);
+      toast({
+        title: "User updated",
+        description: `${selectedUser.name} updated successfully`,
+      });
+      setEditOpen(false);
+      setSelectedUser(null);
+    } catch (e: any) {
+      toast({
+        title: "Update failed",
+        description: e?.message || "Could not update user",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const confirmDeleteUser = () => {
+    if (!selectedUser) return;
+    deleteUser(selectedUser.id);
+    setDeleteOpen(false);
+    setSelectedUser(null);
+    toast({ title: "User deleted", description: "The user was removed." });
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -101,9 +209,15 @@ export default function UserManagement() {
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                <Button
+                  variant="ghost"
+                  className="relative h-8 w-8 rounded-full"
+                >
                   <Avatar className="h-8 w-8">
-                    <AvatarImage src="/placeholder.svg?height=32&width=32" alt="Admin" />
+                    <AvatarImage
+                      src="/placeholder.svg?height=32&width=32"
+                      alt="Admin"
+                    />
                     <AvatarFallback>AD</AvatarFallback>
                   </Avatar>
                 </Button>
@@ -111,8 +225,12 @@ export default function UserManagement() {
               <DropdownMenuContent className="w-56" align="end" forceMount>
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium leading-none">Admin User</p>
-                    <p className="text-xs leading-none text-muted-foreground">admin@school.edu</p>
+                    <p className="text-sm font-medium leading-none">
+                      Admin User
+                    </p>
+                    <p className="text-xs leading-none text-muted-foreground">
+                      admin@school.edu
+                    </p>
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
@@ -140,7 +258,10 @@ export default function UserManagement() {
                 Dashboard
               </Button>
             </Link>
-            <Button variant="ghost" className="w-full justify-start bg-primary/10 text-primary">
+            <Button
+              variant="ghost"
+              className="w-full justify-start bg-primary/10 text-primary"
+            >
               <Users className="mr-2 h-4 w-4" />
               User Management
             </Button>
@@ -178,7 +299,9 @@ export default function UserManagement() {
             <div className="flex items-center justify-between">
               <div>
                 <h1 className="text-3xl font-bold">User Management</h1>
-                <p className="text-muted-foreground">Manage all users in the system</p>
+                <p className="text-muted-foreground">
+                  Manage all users in the system
+                </p>
               </div>
               <div className="flex space-x-2">
                 <Button variant="outline">
@@ -209,14 +332,16 @@ export default function UserManagement() {
                     size="sm"
                     onClick={() => setRoleFilter("teacher")}
                   >
-                    Teachers ({users.filter((u) => u.role === "teacher").length})
+                    Teachers ({users.filter((u) => u.role === "teacher").length}
+                    )
                   </Button>
                   <Button
                     variant={roleFilter === "student" ? "default" : "outline"}
                     size="sm"
                     onClick={() => setRoleFilter("student")}
                   >
-                    Students ({users.filter((u) => u.role === "student").length})
+                    Students ({users.filter((u) => u.role === "student").length}
+                    )
                   </Button>
                   <Button
                     variant={roleFilter === "hod" ? "default" : "outline"}
@@ -235,16 +360,25 @@ export default function UserManagement() {
                   <Button
                     variant={statusFilter === "Active" ? "default" : "outline"}
                     size="sm"
-                    onClick={() => setStatusFilter(statusFilter === "Active" ? "all" : "Active")}
+                    onClick={() =>
+                      setStatusFilter(
+                        statusFilter === "Active" ? "all" : "Active"
+                      )
+                    }
                   >
                     Active ({users.filter((u) => u.status === "Active").length})
                   </Button>
                   <Button
                     variant={statusFilter === "Pending" ? "default" : "outline"}
                     size="sm"
-                    onClick={() => setStatusFilter(statusFilter === "Pending" ? "all" : "Pending")}
+                    onClick={() =>
+                      setStatusFilter(
+                        statusFilter === "Pending" ? "all" : "Pending"
+                      )
+                    }
                   >
-                    Pending ({users.filter((u) => u.status === "Pending").length})
+                    Pending (
+                    {users.filter((u) => u.status === "Pending").length})
                   </Button>
                 </div>
               </CardContent>
@@ -295,31 +429,92 @@ export default function UserManagement() {
                         <TableCell>{user.department}</TableCell>
                         <TableCell>
                           <Badge
-                            variant={user.status === "Active" ? "default" : "secondary"}
+                            variant={
+                              user.status === "Active" ? "default" : "secondary"
+                            }
                             className="cursor-pointer"
-                            onClick={() => handleStatusToggle(user.id, user.status)}
+                            onClick={() =>
+                              handleStatusToggle(user.id, user.status)
+                            }
                           >
                             {user.status}
                           </Badge>
                         </TableCell>
                         <TableCell>{user.joinDate}</TableCell>
                         <TableCell>{user.lastLogin}</TableCell>
-                        <TableCell className="text-right">
-                          <DropdownMenu>
+                        <TableCell className="text-right relative">
+                          <DropdownMenu
+                            onOpenChange={(open) =>
+                              console.log(
+                                "row menu open:",
+                                open,
+                                "user:",
+                                user.name
+                              )
+                            }
+                          >
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" className="h-8 w-8 p-0">
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
+                              <div className="relative inline-flex z-50 pointer-events-auto">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  className="h-8 w-8 p-0 relative z-50 pointer-events-auto"
+                                  onPointerDown={() => {
+                                    console.log("More horizontal pointerdown");
+                                  }}
+                                  onMouseDown={() => {
+                                    console.log("More horizontal mousedown");
+                                  }}
+                                  onClick={() => {
+                                    console.log("More horizontal clicked");
+                                  }}
+                                >
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              </div>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem>
+                            <DropdownMenuContent align="end" className="w-48">
+                              <DropdownMenuItem
+                                onSelect={(e) => {
+                                  e.preventDefault();
+                                  openEditUser(user);
+                                }}
+                              >
                                 <Edit className="mr-2 h-4 w-4" />
                                 Edit User
                               </DropdownMenuItem>
-                              <DropdownMenuItem>View Profile</DropdownMenuItem>
-                              <DropdownMenuItem>Reset Password</DropdownMenuItem>
+                              <DropdownMenuItem
+                                onSelect={(e) => {
+                                  e.preventDefault();
+                                  console.log(
+                                    "View profile clicked for:",
+                                    user.name
+                                  );
+                                  // Add view profile functionality here
+                                }}
+                              >
+                                View Profile
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onSelect={(e) => {
+                                  e.preventDefault();
+                                  console.log(
+                                    "Reset password clicked for:",
+                                    user.name
+                                  );
+                                  handleResetPassword(user.id);
+                                }}
+                              >
+                                Reset Password
+                              </DropdownMenuItem>
                               <DropdownMenuSeparator />
-                              <DropdownMenuItem className="text-destructive" onClick={() => handleDeleteUser(user.id)}>
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onSelect={(e) => {
+                                  e.preventDefault();
+                                  handleDeleteUser(user.id);
+                                }}
+                              >
                                 <Trash2 className="mr-2 h-4 w-4" />
                                 Delete User
                               </DropdownMenuItem>
@@ -335,6 +530,67 @@ export default function UserManagement() {
           </div>
         </main>
       </div>
+      {/* Edit User Dialog */}
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit User</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-4 py-2">
+            <div className="grid gap-2">
+              <label className="text-sm font-medium">Role</label>
+              <select
+                className="h-9 rounded-md border bg-background px-3 text-sm"
+                value={editRole}
+                onChange={(e) => setEditRole(e.target.value)}
+              >
+                <option value="admin">admin</option>
+                <option value="teacher">teacher</option>
+                <option value="student">student</option>
+                <option value="hod">hod</option>
+                <option value="finance">finance</option>
+              </select>
+            </div>
+            <div className="grid gap-2">
+              <label className="text-sm font-medium">Department</label>
+              <Input
+                placeholder="Department"
+                value={editDept}
+                onChange={(e) => setEditDept(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={saveEditUser}>Save</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation */}
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete user?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the
+              user
+              {selectedUser ? ` "${selectedUser.name}"` : ""}.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeleteUser}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
-  )
+  );
 }

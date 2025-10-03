@@ -44,6 +44,21 @@ export const api = {
   listSchedule: (studentId: number) => request<any[]>(`/api/student-portal/${studentId}/timetable/`),
   feeStatement: (studentId: number) => request<{ student: number; balance: string; invoices: any[]; payments: any[] }>(`/api/student-portal/${studentId}/fee-statement/`),
   listGradesByEnrollment: (enrollmentId: number) => request<any[]>(`/api/grades/?enrollment=${enrollmentId}`),
+  
+  // Student dashboard endpoints
+  getStudentDashboard: (studentId: number) => request<{
+    gpa: string;
+    enrolled_courses: number;
+    attendance_rate: string;
+    pending_fees: string;
+    recent_grades: any[];
+    upcoming_assignments: any[];
+    announcements: any[];
+  }>(`/api/student-portal/${studentId}/dashboard/`),
+  
+  getStudentCourses: (studentId: number) => request<any[]>(`/api/student-portal/${studentId}/courses/`),
+  getStudentGrades: (studentId: number) => request<any[]>(`/api/student-portal/${studentId}/grades/`),
+  getStudentAssignments: (studentId: number) => request<any[]>(`/api/assignments/?student=${studentId}`),
 
   // Admin Dashboard endpoints
   getAdminStats: () => request<{
@@ -63,6 +78,26 @@ export const api = {
     status: string;
     join_date: string;
   }>>("/api/admin-dashboard/recent-users/"),
+
+  // Alias to satisfy Admin page "all users" search for now
+  listUsers: () => request<Array<{
+    id: number;
+    name: string;
+    email: string;
+    role: string;
+    department: string;
+    status?: string;
+    join_date?: string;
+  }>>("/api/users/"),
+
+  updateUser: (id: number, payload: { role?: string; department?: string; is_active?: boolean }) =>
+    request<{ status: string }>(`/api/users/${id}/`, { method: "PATCH", body: payload }),
+
+  toggleUserActive: (id: number) => request<{ status: string }>(`/api/users/${id}/toggle_active/`, { method: "POST" }),
+
+  deleteUser: (id: number) => request<null>(`/api/users/${id}/`, { method: "DELETE" }),
+
+  resetUserPassword: (id: number) => request<{ temp_password: string }>(`/api/users/${id}/reset_password/`, { method: "POST" }),
   
   getSystemAlerts: () => request<Array<{
     id: string;
@@ -94,6 +129,20 @@ export const api = {
   listResources: (teacherId: number) => request<any[]>(`/api/resources/?teacher=${teacherId}`),
   createResource: (payload: { teacher: number; course: number; title: string; url?: string; description?: string }) =>
     request<{ id: number }>("/api/resources/", { method: "POST", body: payload }),
+  
+  // Teacher dashboard endpoints
+  getTeacherDashboard: (teacherId: number) => request<{
+    total_classes: number;
+    total_students: number;
+    pending_assignments: number;
+    attendance_rate: string;
+    my_classes: any[];
+    recent_students: any[];
+    upcoming_tasks: any[];
+  }>(`/api/teacher-portal/${teacherId}/dashboard/`),
+  
+  getTeacherClasses: (teacherId: number) => request<any[]>(`/api/teacher-portal/${teacherId}/classes/`),
+  getTeacherStudents: (teacherId: number) => request<any[]>(`/api/teacher-portal/${teacherId}/students/`),
 
   approve: (id: number) => request<{ status: string }>(`/api/approvals/${id}/approve/`, { method: "POST" }),
   reject: (id: number) => request<{ status: string }>(`/api/approvals/${id}/reject/`, { method: "POST" }),
@@ -105,6 +154,21 @@ export const api = {
     request<{ id: number }>("/api/academic-events/", { method: "POST", body: payload }),
   
   listAcademicEvents: () => request<any[]>("/api/academic-events/"),
+
+  // Finance endpoints
+  getFinanceDashboard: () => request<{
+    total_revenue: string;
+    outstanding_fees: string;
+    monthly_collection: string;
+    active_students: number;
+    recent_transactions: any[];
+    outstanding_fees_list: any[];
+    monthly_revenue: any[];
+  }>("/api/finance-dashboard/stats/"),
+  
+  listTransactions: () => request<any[]>("/api/payments/"),
+  listOutstandingFees: () => request<any[]>("/api/invoices/?is_paid=false"),
+  listInvoices: () => request<any[]>("/api/invoices/"),
 }
 
 
