@@ -1,11 +1,17 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,9 +19,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Progress } from "@/components/ui/progress"
+} from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Progress } from "@/components/ui/progress";
 import {
   Dialog,
   DialogContent,
@@ -25,7 +31,7 @@ import {
   DialogFooter,
   DialogTrigger,
   DialogClose,
-} from "@/components/ui/dialog"
+} from "@/components/ui/dialog";
 import {
   Users,
   GraduationCap,
@@ -41,12 +47,12 @@ import {
   CheckCircle,
   Upload,
   Clock,
-} from "lucide-react"
-import Link from "next/link"
+} from "lucide-react";
+import Link from "next/link";
 
 export default function MyClasses() {
-  const [searchQuery, setSearchQuery] = useState("")
-  const [addClassOpen, setAddClassOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState("");
+  const [addClassOpen, setAddClassOpen] = useState(false);
   const [newClass, setNewClass] = useState({
     name: "",
     code: "",
@@ -56,7 +62,7 @@ export default function MyClasses() {
     progress: 0,
     semester: "",
     nextClass: "",
-  })
+  });
 
   const [myClasses, setMyClasses] = useState([
     {
@@ -92,13 +98,13 @@ export default function MyClasses() {
       semester: "Fall 2024",
       nextClass: "Wednesday 2:00 PM",
     },
-  ])
+  ]);
 
   const handleAddClass = () => {
     if (!newClass.name || !newClass.code) {
       // Minimal inline validation; could use a toast/notification if available
-      alert("Please provide at least Class Name and Class Code")
-      return
+      alert("Please provide at least Class Name and Class Code");
+      return;
     }
     const toAdd = {
       id: Date.now(),
@@ -110,11 +116,20 @@ export default function MyClasses() {
       progress: Number(newClass.progress) || 0,
       semester: newClass.semester || "TBD",
       nextClass: newClass.nextClass || "TBD",
-    }
-    setMyClasses((prev) => [toAdd, ...prev])
-    setAddClassOpen(false)
-    setNewClass({ name: "", code: "", students: 0, schedule: "", room: "", progress: 0, semester: "", nextClass: "" })
-  }
+    };
+    setMyClasses((prev) => [toAdd, ...prev]);
+    setAddClassOpen(false);
+    setNewClass({
+      name: "",
+      code: "",
+      students: 0,
+      schedule: "",
+      room: "",
+      progress: 0,
+      semester: "",
+      nextClass: "",
+    });
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -146,9 +161,15 @@ export default function MyClasses() {
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                <Button
+                  variant="ghost"
+                  className="relative h-8 w-8 rounded-full"
+                >
                   <Avatar className="h-8 w-8">
-                    <AvatarImage src="/placeholder.svg?height=32&width=32" alt="Teacher" />
+                    <AvatarImage
+                      src="/placeholder.svg?height=32&width=32"
+                      alt="Teacher"
+                    />
                     <AvatarFallback>TC</AvatarFallback>
                   </Avatar>
                 </Button>
@@ -156,8 +177,12 @@ export default function MyClasses() {
               <DropdownMenuContent className="w-56" align="end" forceMount>
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium leading-none">Prof. Sarah Johnson</p>
-                    <p className="text-xs leading-none text-muted-foreground">Mathematics Department</p>
+                    <p className="text-sm font-medium leading-none">
+                      Prof. Sarah Johnson
+                    </p>
+                    <p className="text-xs leading-none text-muted-foreground">
+                      Mathematics Department
+                    </p>
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
@@ -185,7 +210,10 @@ export default function MyClasses() {
                 Dashboard
               </Button>
             </Link>
-            <Button variant="ghost" className="w-full justify-start bg-primary/10 text-primary">
+            <Button
+              variant="ghost"
+              className="w-full justify-start bg-primary/10 text-primary"
+            >
               <Users className="mr-2 h-4 w-4" />
               My Classes
             </Button>
@@ -229,7 +257,9 @@ export default function MyClasses() {
             <div className="flex items-center justify-between">
               <div>
                 <h1 className="text-3xl font-bold">My Classes</h1>
-                <p className="text-muted-foreground">Manage your classes and course content</p>
+                <p className="text-muted-foreground">
+                  Manage your classes and course content
+                </p>
               </div>
               <Dialog open={addClassOpen} onOpenChange={setAddClassOpen}>
                 <DialogTrigger asChild>
@@ -241,7 +271,9 @@ export default function MyClasses() {
                 <DialogContent>
                   <UIDialogHeader>
                     <DialogTitle>Add New Class</DialogTitle>
-                    <DialogDescription>Fill in the details below to add a new class.</DialogDescription>
+                    <DialogDescription>
+                      Fill in the details below to add a new class.
+                    </DialogDescription>
                   </UIDialogHeader>
                   <div className="space-y-4 py-2">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -251,7 +283,9 @@ export default function MyClasses() {
                           id="class-name"
                           placeholder="e.g., Mathematics - Algebra II"
                           value={newClass.name}
-                          onChange={(e) => setNewClass({ ...newClass, name: e.target.value })}
+                          onChange={(e) =>
+                            setNewClass({ ...newClass, name: e.target.value })
+                          }
                         />
                       </div>
                       <div className="space-y-2">
@@ -260,7 +294,12 @@ export default function MyClasses() {
                           id="class-code"
                           placeholder="e.g., MATH201"
                           value={newClass.code}
-                          onChange={(e) => setNewClass({ ...newClass, code: e.target.value.toUpperCase() })}
+                          onChange={(e) =>
+                            setNewClass({
+                              ...newClass,
+                              code: e.target.value.toUpperCase(),
+                            })
+                          }
                         />
                       </div>
                       <div className="space-y-2">
@@ -269,7 +308,12 @@ export default function MyClasses() {
                           id="schedule"
                           placeholder="e.g., Mon, Wed, Fri - 9:00 AM"
                           value={newClass.schedule}
-                          onChange={(e) => setNewClass({ ...newClass, schedule: e.target.value })}
+                          onChange={(e) =>
+                            setNewClass({
+                              ...newClass,
+                              schedule: e.target.value,
+                            })
+                          }
                         />
                       </div>
                       <div className="space-y-2">
@@ -278,7 +322,9 @@ export default function MyClasses() {
                           id="room"
                           placeholder="e.g., Room 204"
                           value={newClass.room}
-                          onChange={(e) => setNewClass({ ...newClass, room: e.target.value })}
+                          onChange={(e) =>
+                            setNewClass({ ...newClass, room: e.target.value })
+                          }
                         />
                       </div>
                       <div className="space-y-2">
@@ -288,7 +334,12 @@ export default function MyClasses() {
                           type="number"
                           min={0}
                           value={newClass.students}
-                          onChange={(e) => setNewClass({ ...newClass, students: Number(e.target.value) })}
+                          onChange={(e) =>
+                            setNewClass({
+                              ...newClass,
+                              students: Number(e.target.value),
+                            })
+                          }
                         />
                       </div>
                       <div className="space-y-2">
@@ -299,7 +350,15 @@ export default function MyClasses() {
                           min={0}
                           max={100}
                           value={newClass.progress}
-                          onChange={(e) => setNewClass({ ...newClass, progress: Math.min(100, Math.max(0, Number(e.target.value))) })}
+                          onChange={(e) =>
+                            setNewClass({
+                              ...newClass,
+                              progress: Math.min(
+                                100,
+                                Math.max(0, Number(e.target.value))
+                              ),
+                            })
+                          }
                         />
                       </div>
                       <div className="space-y-2">
@@ -308,7 +367,12 @@ export default function MyClasses() {
                           id="semester"
                           placeholder="e.g., Fall 2024"
                           value={newClass.semester}
-                          onChange={(e) => setNewClass({ ...newClass, semester: e.target.value })}
+                          onChange={(e) =>
+                            setNewClass({
+                              ...newClass,
+                              semester: e.target.value,
+                            })
+                          }
                         />
                       </div>
                       <div className="space-y-2">
@@ -317,7 +381,12 @@ export default function MyClasses() {
                           id="next-class"
                           placeholder="e.g., Tomorrow 9:00 AM"
                           value={newClass.nextClass}
-                          onChange={(e) => setNewClass({ ...newClass, nextClass: e.target.value })}
+                          onChange={(e) =>
+                            setNewClass({
+                              ...newClass,
+                              nextClass: e.target.value,
+                            })
+                          }
                         />
                       </div>
                     </div>
@@ -335,17 +404,34 @@ export default function MyClasses() {
             {/* Classes Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {myClasses.map((classItem) => (
-                <Card key={classItem.id} className="hover:shadow-md transition-shadow">
+                <Card
+                  key={classItem.id}
+                  className="hover:shadow-md transition-shadow"
+                >
                   <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
                       <Badge variant="outline">{classItem.code}</Badge>
-                      <DropdownMenu>
+                      <DropdownMenu
+                        onOpenChange={(o) =>
+                          console.log("class actions open:", o)
+                        }
+                      >
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="relative z-50 pointer-events-auto p-0 h-8 w-8"
+                          >
                             <MoreHorizontal className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent>
+                        <DropdownMenuContent
+                          align="end"
+                          side="bottom"
+                          sideOffset={8}
+                          className="!fixed"
+                          forceMount
+                        >
                           <DropdownMenuItem>View Details</DropdownMenuItem>
                           <DropdownMenuItem>Take Attendance</DropdownMenuItem>
                           <DropdownMenuItem>Upload Resources</DropdownMenuItem>
@@ -391,7 +477,11 @@ export default function MyClasses() {
                           <CheckCircle className="mr-2 h-4 w-4" />
                           Attendance
                         </Button>
-                        <Button size="sm" variant="outline" className="flex-1 bg-transparent">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="flex-1 bg-transparent"
+                        >
                           <FileText className="mr-2 h-4 w-4" />
                           Assignments
                         </Button>
@@ -410,19 +500,31 @@ export default function MyClasses() {
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <Button variant="outline" className="h-20 flex-col bg-transparent">
+                  <Button
+                    variant="outline"
+                    className="h-20 flex-col bg-transparent"
+                  >
                     <CheckCircle className="h-6 w-6 mb-2" />
                     Take Attendance
                   </Button>
-                  <Button variant="outline" className="h-20 flex-col bg-transparent">
+                  <Button
+                    variant="outline"
+                    className="h-20 flex-col bg-transparent"
+                  >
                     <FileText className="h-6 w-6 mb-2" />
                     Create Assignment
                   </Button>
-                  <Button variant="outline" className="h-20 flex-col bg-transparent">
+                  <Button
+                    variant="outline"
+                    className="h-20 flex-col bg-transparent"
+                  >
                     <Upload className="h-6 w-6 mb-2" />
                     Upload Resource
                   </Button>
-                  <Button variant="outline" className="h-20 flex-col bg-transparent">
+                  <Button
+                    variant="outline"
+                    className="h-20 flex-col bg-transparent"
+                  >
                     <Calendar className="h-6 w-6 mb-2" />
                     Schedule Class
                   </Button>
@@ -433,5 +535,5 @@ export default function MyClasses() {
         </main>
       </div>
     </div>
-  )
+  );
 }

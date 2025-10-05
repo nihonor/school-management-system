@@ -70,6 +70,8 @@ export function AddUserDialog() {
       });
 
       setCreatedPassword(created?.temp_password ?? null);
+      // Keep the dialog open to show the temp password if returned
+      setOpen(true);
 
       addNotification({
         title: "User Added",

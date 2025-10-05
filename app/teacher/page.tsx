@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -196,27 +196,28 @@ export default function TeacherDashboard() {
     },
   ];
 
+  const hasLoadedRef = useRef(false);
+
   useEffect(() => {
-    // Check authentication with new hook
-    if (!requireAuth(["teacher"])) {
-      return;
+    if (hasLoadedRef.current) return;
+    // Check authentication
+    if (!requireAuth(["teacher"])) return;
+
+    if (currentUser?.id) {
+      hasLoadedRef.current = true;
+      setTeacherId(currentUser.id);
+      loadDashboardData(currentUser.id);
     }
+  }, [currentUser?.id]);
 
-    // For demo purposes, use teacher ID 2 (first teacher from sample data)
-    setTeacherId(2);
-    loadDashboardData();
-  }, [requireAuth]);
-
-  const loadDashboardData = async () => {
-    const defaultTeacherId = 2; // Use default teacher ID for demo
-
+  const loadDashboardData = async (id: number) => {
     try {
       setLoading(true);
 
       // Load dashboard data in parallel
       const [dashboardResponse, classesResponse, studentsResponse] =
         await Promise.all([
-          api.getTeacherDashboard(defaultTeacherId).catch(() => ({
+          api.getTeacherDashboard(id).catch(() => ({
             total_classes: 6,
             total_students: 184,
             pending_assignments: 3,
@@ -225,8 +226,8 @@ export default function TeacherDashboard() {
             recent_students: [],
             upcoming_tasks: [],
           })),
-          api.getTeacherClasses(defaultTeacherId).catch(() => []),
-          api.getTeacherStudents(defaultTeacherId).catch(() => []),
+          api.getTeacherClasses(id).catch(() => []),
+          api.getTeacherStudents(id).catch(() => []),
         ]);
 
       setDashboardData(dashboardResponse);
@@ -285,7 +286,7 @@ export default function TeacherDashboard() {
     });
   };
 
-  const recentStudents = [
+  const fallbackRecentStudents = [
     {
       id: 1,
       name: "Alice Johnson",
@@ -839,7 +840,10 @@ export default function TeacherDashboard() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {recentStudents.map((student) => (
+                        {(recentStudents.length
+                          ? recentStudents
+                          : fallbackRecentStudents
+                        ).map((student) => (
                           <TableRow key={student.id}>
                             <TableCell>
                               <div className="flex items-center space-x-3">

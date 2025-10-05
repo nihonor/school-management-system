@@ -174,7 +174,7 @@ export default function FinanceDashboard() {
     },
   ];
 
-  const recentTransactions = [
+  const fallbackRecentTransactions = [
     {
       id: 1,
       studentId: "STU2024001",
@@ -221,7 +221,7 @@ export default function FinanceDashboard() {
     },
   ];
 
-  const outstandingFees = [
+  const fallbackOutstandingFees = [
     {
       id: 1,
       studentId: "STU2024005",
@@ -264,7 +264,7 @@ export default function FinanceDashboard() {
     },
   ];
 
-  const feeStructure = [
+  const fallbackFeeStructure = [
     {
       id: 1,
       category: "Tuition Fee",
@@ -307,7 +307,7 @@ export default function FinanceDashboard() {
     },
   ];
 
-  const monthlyRevenue = [
+  const fallbackMonthlyRevenue = [
     { month: "Jan", revenue: 285000 },
     { month: "Feb", revenue: 298000 },
     { month: "Mar", revenue: 312000 },
@@ -527,29 +527,36 @@ export default function FinanceDashboard() {
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-4">
-                        {monthlyRevenue.slice(-6).map((data, index) => (
-                          <div
-                            key={data.month}
-                            className="flex items-center justify-between"
-                          >
-                            <span className="text-sm font-medium">
-                              {data.month} 2024
-                            </span>
-                            <div className="flex items-center space-x-2">
-                              <div className="w-32 bg-secondary rounded-full h-2">
-                                <div
-                                  className="bg-primary h-2 rounded-full"
-                                  style={{
-                                    width: `${(data.revenue / 350000) * 100}%`,
-                                  }}
-                                ></div>
-                              </div>
-                              <span className="text-sm text-muted-foreground">
-                                ${(data.revenue / 1000).toFixed(0)}k
+                        {(dashboardData.monthly_revenue?.length
+                          ? dashboardData.monthly_revenue
+                          : fallbackMonthlyRevenue
+                        )
+                          .slice(-6)
+                          .map((data, index) => (
+                            <div
+                              key={data.month}
+                              className="flex items-center justify-between"
+                            >
+                              <span className="text-sm font-medium">
+                                {data.month} 2024
                               </span>
+                              <div className="flex items-center space-x-2">
+                                <div className="w-32 bg-secondary rounded-full h-2">
+                                  <div
+                                    className="bg-primary h-2 rounded-full"
+                                    style={{
+                                      width: `${
+                                        (data.revenue / 350000) * 100
+                                      }%`,
+                                    }}
+                                  ></div>
+                                </div>
+                                <span className="text-sm text-muted-foreground">
+                                  ${(data.revenue / 1000).toFixed(0)}k
+                                </span>
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          ))}
                       </div>
                     </CardContent>
                   </Card>
@@ -622,61 +629,84 @@ export default function FinanceDashboard() {
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {recentTransactions.slice(0, 5).map((transaction) => (
-                            <TableRow key={transaction.id}>
-                              <TableCell>
-                                <div>
-                                  <p className="font-medium">
-                                    {transaction.studentName}
-                                  </p>
-                                  <p className="text-xs text-muted-foreground">
-                                    {transaction.studentId}
-                                  </p>
-                                </div>
-                              </TableCell>
-                              <TableCell className="font-medium">
-                                ${transaction.amount.toLocaleString()}
-                              </TableCell>
-                              <TableCell>{transaction.type}</TableCell>
-                              <TableCell>{transaction.method}</TableCell>
-                              <TableCell>
-                                <Badge
-                                  variant={
-                                    transaction.status === "Completed"
-                                      ? "default"
-                                      : transaction.status === "Pending"
-                                      ? "secondary"
-                                      : "destructive"
-                                  }
-                                >
-                                  {transaction.status}
-                                </Badge>
-                              </TableCell>
-                              <TableCell>{transaction.date}</TableCell>
-                              <TableCell className="text-right">
-                                <DropdownMenu>
-                                  <DropdownMenuTrigger asChild>
-                                    <Button
-                                      variant="ghost"
-                                      className="h-8 w-8 p-0"
-                                    >
-                                      <MoreHorizontal className="h-4 w-4" />
-                                    </Button>
-                                  </DropdownMenuTrigger>
-                                  <DropdownMenuContent align="end">
-                                    <DropdownMenuItem>
-                                      View Details
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem>
-                                      Generate Receipt
-                                    </DropdownMenuItem>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem>Refund</DropdownMenuItem>
-                                  </DropdownMenuContent>
-                                </DropdownMenu>
-                              </TableCell>
-                            </TableRow>
-                          ))}
+                          {(allTransactions.length
+                            ? allTransactions
+                            : fallbackRecentTransactions
+                          )
+                            .slice(0, 5)
+                            .map((transaction: any) => (
+                              <TableRow key={transaction.id}>
+                                <TableCell>
+                                  <div>
+                                    <p className="font-medium">
+                                      {transaction.studentName}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
+                                      {transaction.studentId}
+                                    </p>
+                                  </div>
+                                </TableCell>
+                                <TableCell className="font-medium">
+                                  $
+                                  {Number(
+                                    transaction.amount ?? 0
+                                  ).toLocaleString()}
+                                </TableCell>
+                                <TableCell>
+                                  {transaction.type ||
+                                    transaction.category ||
+                                    ""}
+                                </TableCell>
+                                <TableCell>
+                                  {transaction.method ||
+                                    transaction.payment_method ||
+                                    ""}
+                                </TableCell>
+                                <TableCell>
+                                  <Badge
+                                    variant={
+                                      transaction.status === "Completed"
+                                        ? "default"
+                                        : transaction.status === "Pending"
+                                        ? "secondary"
+                                        : "destructive"
+                                    }
+                                  >
+                                    {transaction.status}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell>
+                                  {transaction.date ||
+                                    transaction.created_at ||
+                                    transaction.issued_at ||
+                                    ""}
+                                </TableCell>
+                                <TableCell className="text-right">
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                      <Button
+                                        variant="ghost"
+                                        className="h-8 w-8 p-0"
+                                      >
+                                        <MoreHorizontal className="h-4 w-4" />
+                                      </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                      <DropdownMenuItem>
+                                        View Details
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem>
+                                        Generate Receipt
+                                      </DropdownMenuItem>
+                                      <DropdownMenuSeparator />
+                                      <DropdownMenuItem>
+                                        Refund
+                                      </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
+                                </TableCell>
+                              </TableRow>
+                            ))}
                         </TableBody>
                       </Table>
                     </CardContent>
@@ -718,7 +748,10 @@ export default function FinanceDashboard() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {recentTransactions.map((transaction) => (
+                        {(allTransactions.length
+                          ? allTransactions
+                          : fallbackRecentTransactions
+                        ).map((transaction: any) => (
                           <TableRow key={transaction.id}>
                             <TableCell className="font-mono text-xs">
                               {transaction.reference}
@@ -734,10 +767,17 @@ export default function FinanceDashboard() {
                               </div>
                             </TableCell>
                             <TableCell className="font-medium">
-                              ${transaction.amount.toLocaleString()}
+                              $
+                              {Number(transaction.amount ?? 0).toLocaleString()}
                             </TableCell>
-                            <TableCell>{transaction.type}</TableCell>
-                            <TableCell>{transaction.method}</TableCell>
+                            <TableCell>
+                              {transaction.type || transaction.category || ""}
+                            </TableCell>
+                            <TableCell>
+                              {transaction.method ||
+                                transaction.payment_method ||
+                                ""}
+                            </TableCell>
                             <TableCell>
                               <Badge
                                 variant={
@@ -751,7 +791,12 @@ export default function FinanceDashboard() {
                                 {transaction.status}
                               </Badge>
                             </TableCell>
-                            <TableCell>{transaction.date}</TableCell>
+                            <TableCell>
+                              {transaction.date ||
+                                transaction.created_at ||
+                                transaction.issued_at ||
+                                ""}
+                            </TableCell>
                             <TableCell className="text-right">
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
@@ -812,7 +857,10 @@ export default function FinanceDashboard() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {outstandingFees.map((fee) => (
+                        {(dashboardData.outstanding_fees_list?.length
+                          ? dashboardData.outstanding_fees_list
+                          : fallbackOutstandingFees
+                        ).map((fee: any) => (
                           <TableRow key={fee.id}>
                             <TableCell>
                               <div>
@@ -823,9 +871,14 @@ export default function FinanceDashboard() {
                               </div>
                             </TableCell>
                             <TableCell className="font-medium text-red-600">
-                              ${fee.totalDue.toLocaleString()}
+                              $
+                              {Number(
+                                (fee.totalDue ?? fee.amount_due) || 0
+                              ).toLocaleString()}
                             </TableCell>
-                            <TableCell>{fee.feeType}</TableCell>
+                            <TableCell>
+                              {fee.feeType || fee.type || ""}
+                            </TableCell>
                             <TableCell>
                               <Badge
                                 variant={
@@ -839,8 +892,12 @@ export default function FinanceDashboard() {
                                 {fee.overdueDays} days
                               </Badge>
                             </TableCell>
-                            <TableCell>{fee.lastPayment}</TableCell>
-                            <TableCell>{fee.semester}</TableCell>
+                            <TableCell>
+                              {fee.lastPayment || fee.last_payment || ""}
+                            </TableCell>
+                            <TableCell>
+                              {fee.semester || fee.term || ""}
+                            </TableCell>
                             <TableCell className="text-right">
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>

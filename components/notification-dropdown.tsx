@@ -1,7 +1,7 @@
-"use client"
+"use client";
 
-import { useEffect, useState } from "react"
-import { Button } from "@/components/ui/button"
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,25 +9,32 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Badge } from "@/components/ui/badge"
-import { useNotificationStore } from "@/lib/store"
-import { Bell, X } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
+} from "@/components/ui/dropdown-menu";
+import { Badge } from "@/components/ui/badge";
+import { useNotificationStore } from "@/lib/store";
+import { Bell, X } from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
 
 export function NotificationDropdown() {
-  const { notifications, markAsRead, clearAll, unreadCount } = useNotificationStore()
-  const unread = unreadCount()
-  const [mounted, setMounted] = useState(false)
+  const { notifications, markAsRead, clearAll, unreadCount } =
+    useNotificationStore();
+  const unread = unreadCount();
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true)
-  }, [])
+    setMounted(true);
+  }, []);
 
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      onOpenChange={(open) => console.log("notification menu open:", open)}
+    >
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="relative z-50 pointer-events-auto"
+        >
           <Bell className="h-4 w-4" />
           {mounted && unread > 0 && (
             <Badge
@@ -40,7 +47,16 @@ export function NotificationDropdown() {
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-80" align="end" forceMount>
+      <DropdownMenuContent
+        className="w-80 ring-1 ring-primary"
+        align="end"
+        side="bottom"
+        sideOffset={8}
+        avoidCollisions={false}
+        alignOffset={0}
+        collisionPadding={0}
+        forceMount
+      >
         <DropdownMenuLabel className="flex items-center justify-between">
           <span>Notifications</span>
           {mounted && notifications.length > 0 && (
@@ -58,22 +74,33 @@ export function NotificationDropdown() {
             </div>
           </DropdownMenuItem>
         ) : (
-          mounted && notifications.slice(0, 5).map((notification) => (
+          mounted &&
+          notifications.slice(0, 5).map((notification) => (
             <DropdownMenuItem
               key={notification.id}
-              className={`flex flex-col items-start p-4 ${!notification.read ? "bg-muted/50" : ""}`}
+              className={`flex flex-col items-start p-4 ${
+                !notification.read ? "bg-muted/50" : ""
+              }`}
               onClick={() => markAsRead(notification.id)}
             >
               <div className="flex items-center justify-between w-full">
-                <span className="font-medium text-sm">{notification.title}</span>
+                <span className="font-medium text-sm">
+                  {notification.title}
+                </span>
                 <div className="flex items-center space-x-2">
-                  {!notification.read && <div className="w-2 h-2 bg-primary rounded-full" />}
+                  {!notification.read && (
+                    <div className="w-2 h-2 bg-primary rounded-full" />
+                  )}
                   <span className="text-xs text-muted-foreground">
-                    {formatDistanceToNow(new Date(notification.timestamp), { addSuffix: true })}
+                    {formatDistanceToNow(new Date(notification.timestamp), {
+                      addSuffix: true,
+                    })}
                   </span>
                 </div>
               </div>
-              <p className="text-xs text-muted-foreground mt-1">{notification.message}</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {notification.message}
+              </p>
             </DropdownMenuItem>
           ))
         )}
@@ -81,11 +108,13 @@ export function NotificationDropdown() {
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem className="text-center">
-              <span className="text-sm text-muted-foreground">View all notifications</span>
+              <span className="text-sm text-muted-foreground">
+                View all notifications
+              </span>
             </DropdownMenuItem>
           </>
         )}
       </DropdownMenuContent>
     </DropdownMenu>
-  )
+  );
 }

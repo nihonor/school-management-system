@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -23,6 +23,9 @@ import {
   DialogFooter,
   DialogClose,
 } from "@/components/ui/dialog";
+import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
+import { api } from "@/lib/api";
 import {
   GraduationCap,
   Search,
@@ -35,44 +38,129 @@ import {
 } from "lucide-react";
 
 export default function TeacherAttendancePage() {
-  const classes = [
-    {
-      id: 1,
-      course: "Advanced Mathematics",
-      code: "MATH301",
-      present: 24,
-      total: 26,
-    },
-    {
-      id: 2,
-      course: "Computer Science Fundamentals",
-      code: "CS101",
-      present: 28,
-      total: 30,
-    },
-  ];
+  const { user: currentUser, requireAuth } = useAuth();
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(false);
+  const [classes, setClasses] = useState<any[]>([]);
 
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<any | null>(null);
-  const [session, setSession] = useState({
-    present: 0,
-    total: 0,
-    note: "",
+  const [session, setSession] = useState<{
+    course?: number;
+    date: string;
+    entries: Array<{ student: number; name: string; status: string }>;
+  }>({
+    date: new Date().toISOString().slice(0, 10),
+    entries: [],
   });
 
-  const handleOpenModal = (item: any) => {
-    setSelected(item);
-    setSession({ present: item.present, total: item.total, note: "" });
-    setOpen(true);
+  useEffect(() => {
+    if (!requireAuth(["teacher"])) {
+      setLoading(false);
+      return;
+    }
+    if (currentUser?.id) {
+      loadClasses();
+    }
+  }, [currentUser?.id]);
+
+  const loadClasses = async () => {
+    try {
+      setLoading(true);
+      if (!currentUser?.id) return;
+      const classesData = await api.getTeacherClasses(currentUser.id);
+      setClasses(classesData);
+    } catch (e: any) {
+      toast({
+        title: "Failed to load classes",
+        description: e?.message || "",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleOpenModal = async (item: any) => {
+    try {
+      setSelected(item);
+      // Fetch roster for this class (students enrolled in course)
+      // Backend returns via teacher portal students; filter by course code
+      if (!currentUser?.id) return;
+      const students = await api
+        .getTeacherStudents(currentUser.id)
+        .then((list) => list.filter((s: any) => s.class === item.code));
+      setSession({
+        course: item.id,
+        date: new Date().toISOString().slice(0, 10),
+        entries: students.map((s: any) => ({
+          student: s.id,
+          name: s.name,
+          status: "absent",
+        })),
+      });
+      setOpen(true);
+    } catch (e: any) {
+      toast({
+        title: "Failed to open attendance",
+        description: e?.message || "",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleMarkAllPresent = () => {
-    setSession((s) => ({ ...s, present: s.total }));
+    setSession((s) => ({
+      ...s,
+      entries: s.entries.map((e) => ({ ...e, status: "present" })),
+    }));
   };
 
-  const handleSaveSession = () => {
-    // In a real app, persist via API here. For now, close the modal.
-    setOpen(false);
+  const toggleStatus = (studentId: number) => {
+    setSession((s) => ({
+      ...s,
+      entries: s.entries.map((e) =>
+        e.student === studentId
+          ? {
+              ...e,
+              status:
+                e.status === "present"
+                  ? "absent"
+                  : e.status === "absent"
+                  ? "excused"
+                  : "present",
+            }
+          : e
+      ),
+    }));
+  };
+
+  const handleSaveSession = async () => {
+    try {
+      if (!currentUser?.id || !selected) return;
+      const entriesPayload = session.entries.map((e) => ({
+        student: e.student,
+        status: e.status,
+      }));
+      await api.createAttendanceSession({
+        course: selected.id,
+        taken_by: currentUser.id,
+        date: session.date,
+        entries: entriesPayload,
+      });
+      toast({
+        title: "Attendance saved",
+        description: `${entriesPayload.length} records created.`,
+      });
+      setOpen(false);
+      await loadClasses();
+    } catch (e: any) {
+      toast({
+        title: "Failed to save attendance",
+        description: e?.message || "",
+        variant: "destructive",
+      });
+    }
   };
 
   return (
@@ -171,10 +259,14 @@ export default function TeacherAttendancePage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {loading && (
+                <div className="text-sm text-muted-foreground">
+                  Loading classes...
+                </div>
+              )}
               {classes.map((item) => {
-                const percentage = Math.round(
-                  (item.present / item.total) * 100
-                );
+                const percentage =
+                  typeof item.progress === "number" ? item.progress : 0;
                 return (
                   <Card
                     key={item.id}
@@ -192,17 +284,21 @@ export default function TeacherAttendancePage() {
                               : "destructive"
                           }
                         >
-                          {percentage}% present
+                          {percentage}% progress
                         </Badge>
                       </div>
-                      <CardTitle className="text-lg">{item.course}</CardTitle>
-                      <CardDescription>
-                        {item.present}/{item.total} students present
-                      </CardDescription>
+                      <CardTitle className="text-lg">
+                        {item.name || item.course}
+                      </CardTitle>
+                      <CardDescription>{item.schedule}</CardDescription>
                     </CardHeader>
                     <CardContent>
                       <div className="grid grid-cols-2 gap-2">
-                        <Button size="sm" className="w-full" onClick={() => handleOpenModal(item)}>
+                        <Button
+                          size="sm"
+                          className="w-full"
+                          onClick={() => handleOpenModal(item)}
+                        >
                           Open
                         </Button>
                         <Button
@@ -226,37 +322,88 @@ export default function TeacherAttendancePage() {
         <DialogContent>
           <UIDialogHeader>
             <DialogTitle>
-              {selected ? `${selected.code} • ${selected.course}` : "Attendance"}
+              {selected
+                ? `${selected.code} • ${selected.course}`
+                : "Attendance"}
             </DialogTitle>
-            <DialogDescription>Review and update attendance for this class.</DialogDescription>
+            <DialogDescription>
+              Review and update attendance for this class.
+            </DialogDescription>
           </UIDialogHeader>
           <div className="space-y-6 py-2">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <Label>Course</Label>
-                <div className="text-sm text-muted-foreground">{selected?.course ?? "—"}</div>
-              </div>
-              <div className="space-y-1">
-                <Label>Code</Label>
-                <div className="text-sm text-muted-foreground">{selected?.code ?? "—"}</div>
-              </div>
-              <div className="space-y-1">
-                <Label>Present</Label>
-                <div className="text-sm">
-                  {session.present} / {session.total}
+                <div className="text-sm text-muted-foreground">
+                  {selected?.course ?? "—"}
                 </div>
               </div>
               <div className="space-y-1">
-                <Label>Status</Label>
+                <Label>Code</Label>
                 <div className="text-sm text-muted-foreground">
-                  {Math.round((session.present / (session.total || 1)) * 100)}% present
+                  {selected?.code ?? "—"}
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label>Date</Label>
+                <Input
+                  type="date"
+                  value={session.date}
+                  onChange={(e) =>
+                    setSession((s) => ({ ...s, date: e.target.value }))
+                  }
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>Quick Actions</Label>
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={handleMarkAllPresent}>
+                    Mark All Present
+                  </Button>
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={handleMarkAllPresent}>Mark All Present</Button>
-              <Button size="sm" variant="outline">Start Attendance Session</Button>
+            <div className="space-y-2">
+              <Label>Roster</Label>
+              <div className="grid gap-2 max-h-[260px] overflow-auto">
+                {session.entries.map((e) => (
+                  <div
+                    key={e.student}
+                    className="flex items-center justify-between rounded border p-2"
+                  >
+                    <div className="text-sm">{e.name}</div>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant={e.status === "present" ? "default" : "outline"}
+                        onClick={() => toggleStatus(e.student)}
+                      >
+                        Present
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant={e.status === "absent" ? "default" : "outline"}
+                        onClick={() => toggleStatus(e.student)}
+                      >
+                        Absent
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant={e.status === "excused" ? "default" : "outline"}
+                        onClick={() => toggleStatus(e.student)}
+                      >
+                        Excused
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+                {session.entries.length === 0 && (
+                  <div className="text-sm text-muted-foreground">
+                    No students found for this class.
+                  </div>
+                )}
+              </div>
             </div>
           </div>
           <DialogFooter>

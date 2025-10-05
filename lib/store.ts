@@ -21,6 +21,7 @@ interface UserStore {
   updateUser: (id: number, user: Partial<User>) => void
   deleteUser: (id: number) => void
   searchUsers: (query: string) => User[]
+  setUsers: (users: User[]) => void
 }
 
 export const useUserStore = create<UserStore>()(
@@ -80,6 +81,7 @@ export const useUserStore = create<UserStore>()(
         set((state) => ({
           users: state.users.filter((user) => user.id !== id),
         })),
+      setUsers: (users) => set({ users }),
       searchUsers: (query) => {
         const { users } = get()
         if (!query) return users
@@ -155,6 +157,7 @@ interface CourseStore {
   updateCourse: (id: number, course: Partial<Course>) => void
   deleteCourse: (id: number) => void
   searchCourses: (query: string) => Course[]
+  setCourses: (courses: Course[]) => void
 }
 
 export const useCourseStore = create<CourseStore>()(
@@ -200,6 +203,7 @@ export const useCourseStore = create<CourseStore>()(
         set((state) => ({
           courses: state.courses.filter((course) => course.id !== id),
         })),
+      setCourses: (courses) => set({ courses }),
       searchCourses: (query) => {
         const { courses } = get()
         if (!query) return courses

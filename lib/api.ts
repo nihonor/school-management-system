@@ -21,8 +21,25 @@ async function request<T>(path: string, options: { method?: HttpMethod; body?: a
     cache: "no-store",
   })
   if (!res.ok) {
-    const text = await res.text().catch(() => "")
-    throw new Error(`API ${method} ${path} failed: ${res.status} ${text}`)
+    // Try to extract a helpful message from JSON; fall back to text
+    const contentType = res.headers.get("content-type") || ""
+    let message = "Request failed"
+    if (contentType.includes("application/json")) {
+      try {
+        const data = await res.json()
+        message =
+          data?.detail ||
+          (Array.isArray(data?.non_field_errors) ? data.non_field_errors[0] : undefined) ||
+          data?.error ||
+          JSON.stringify(data)
+      } catch {}
+    } else {
+      const text = await res.text().catch(() => "")
+      message = text || message
+    }
+    const err = new Error(message)
+    ;(err as any).status = res.status
+    throw err
   }
   if (res.status === 204) return null as unknown as T
   return (await res.json()) as T
@@ -33,7 +50,7 @@ export const api = {
     request<{ access: string; refresh: string; user: any }>("/api/auth/jwt/create/", { method: "POST", body: payload }),
 
   createUser: (payload: { name: string; email: string; role: string; department: string }) =>
-    request<{ id: number }>("/api/users/", { method: "POST", body: payload }),
+    request<{ id: number; temp_password?: string }>("/api/users/", { method: "POST", body: payload }),
 
   createAssignment: (payload: { title: string; course: string; due_date?: string }) =>
     request<{ id: number }>("/api/assignments/", { method: "POST", body: payload }),
@@ -41,6 +58,8 @@ export const api = {
   listAssignments: () => request<Array<{ id: number; title: string; course: string; due_date?: string }>>("/api/assignments/"),
 
   listAttendance: (studentId: number) => request<any[]>(`/api/attendance/?student=${studentId}`),
+  createAttendanceSession: (payload: { course: number; taken_by: number; date?: string; entries: Array<{ student: number; status: string; notes?: string }> }) =>
+    request<{ created: number }>(`/api/attendance/session/`, { method: "POST", body: payload }),
   listSchedule: (studentId: number) => request<any[]>(`/api/student-portal/${studentId}/timetable/`),
   feeStatement: (studentId: number) => request<{ student: number; balance: string; invoices: any[]; payments: any[] }>(`/api/student-portal/${studentId}/fee-statement/`),
   listGradesByEnrollment: (enrollmentId: number) => request<any[]>(`/api/grades/?enrollment=${enrollmentId}`),
@@ -122,6 +141,8 @@ export const api = {
   listCourseAllocations: () => request<any[]>("/api/allocations/"),
   listStudents: () => request<any[]>("/api/students/"),
   listCourses: () => request<any[]>("/api/courses/"),
+  createCourse: (payload: { name: string; code: string; department: string; instructor: string; students?: number; credits?: number; semester?: string; status?: string; schedule?: string; room?: string }) =>
+    request<{ id: number }>("/api/courses/", { method: "POST", body: payload }),
 
   // Teacher endpoints
   listMyClasses: (teacherId: number) => request<any[]>(`/api/allocations/?teacher=${teacherId}`),

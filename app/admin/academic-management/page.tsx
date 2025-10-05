@@ -1,11 +1,17 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,9 +19,16 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+} from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   Users,
   GraduationCap,
@@ -30,48 +43,28 @@ import {
   BarChart3,
   DollarSign,
   BookOpen,
-} from "lucide-react"
-import Link from "next/link"
-import { AddCourseDialog } from "@/components/add-course-dialog"
+} from "lucide-react";
+import Link from "next/link";
+import { AddCourseDialog } from "@/components/add-course-dialog";
+import { useCourseStore } from "@/lib/store";
+import { api } from "@/lib/api";
 
 export default function AcademicManagement() {
-  const [searchQuery, setSearchQuery] = useState("")
+  const [searchQuery, setSearchQuery] = useState("");
+  const courses = useCourseStore((s) => s.courses);
+  const setCourses = useCourseStore((s) => s.setCourses);
 
-  const courses = [
-    {
-      id: 1,
-      name: "Advanced Mathematics",
-      code: "MATH301",
-      department: "Mathematics",
-      instructor: "Prof. Sarah Johnson",
-      students: 32,
-      credits: 3,
-      semester: "Fall 2024",
-      status: "Active",
-    },
-    {
-      id: 2,
-      name: "Computer Science Fundamentals",
-      code: "CS101",
-      department: "Computer Science",
-      instructor: "Dr. Michael Chen",
-      students: 45,
-      credits: 4,
-      semester: "Fall 2024",
-      status: "Active",
-    },
-    {
-      id: 3,
-      name: "English Literature",
-      code: "ENG201",
-      department: "English",
-      instructor: "Prof. Emily Davis",
-      students: 28,
-      credits: 3,
-      semester: "Fall 2024",
-      status: "Active",
-    },
-  ]
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await api.listCourses();
+        // Normalize minimal fields if needed
+        setCourses(list as any);
+      } catch (e) {
+        // silent fallback to existing store
+      }
+    })();
+  }, [setCourses]);
 
   const departments = [
     {
@@ -98,7 +91,7 @@ export default function AcademicManagement() {
       courses: 18,
       students: 420,
     },
-  ]
+  ];
 
   return (
     <div className="min-h-screen bg-background">
@@ -130,9 +123,15 @@ export default function AcademicManagement() {
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                <Button
+                  variant="ghost"
+                  className="relative h-8 w-8 rounded-full"
+                >
                   <Avatar className="h-8 w-8">
-                    <AvatarImage src="/placeholder.svg?height=32&width=32" alt="Admin" />
+                    <AvatarImage
+                      src="/placeholder.svg?height=32&width=32"
+                      alt="Admin"
+                    />
                     <AvatarFallback>AD</AvatarFallback>
                   </Avatar>
                 </Button>
@@ -140,8 +139,12 @@ export default function AcademicManagement() {
               <DropdownMenuContent className="w-56" align="end" forceMount>
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium leading-none">Admin User</p>
-                    <p className="text-xs leading-none text-muted-foreground">admin@school.edu</p>
+                    <p className="text-sm font-medium leading-none">
+                      Admin User
+                    </p>
+                    <p className="text-xs leading-none text-muted-foreground">
+                      admin@school.edu
+                    </p>
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
@@ -175,7 +178,10 @@ export default function AcademicManagement() {
                 User Management
               </Button>
             </Link>
-            <Button variant="ghost" className="w-full justify-start bg-primary/10 text-primary">
+            <Button
+              variant="ghost"
+              className="w-full justify-start bg-primary/10 text-primary"
+            >
               <School className="mr-2 h-4 w-4" />
               Academic Management
             </Button>
@@ -207,7 +213,9 @@ export default function AcademicManagement() {
             <div className="flex items-center justify-between">
               <div>
                 <h1 className="text-3xl font-bold">Academic Management</h1>
-                <p className="text-muted-foreground">Manage courses, departments, and academic programs</p>
+                <p className="text-muted-foreground">
+                  Manage courses, departments, and academic programs
+                </p>
               </div>
               <AddCourseDialog />
             </div>
@@ -224,7 +232,9 @@ export default function AcademicManagement() {
                 <Card>
                   <CardHeader>
                     <CardTitle>Course Management</CardTitle>
-                    <CardDescription>Manage all courses in the system</CardDescription>
+                    <CardDescription>
+                      Manage all courses in the system
+                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <Table>
@@ -243,7 +253,9 @@ export default function AcademicManagement() {
                       <TableBody>
                         {courses.map((course) => (
                           <TableRow key={course.id}>
-                            <TableCell className="font-medium">{course.name}</TableCell>
+                            <TableCell className="font-medium">
+                              {course.name}
+                            </TableCell>
                             <TableCell>
                               <Badge variant="outline">{course.code}</Badge>
                             </TableCell>
@@ -257,16 +269,27 @@ export default function AcademicManagement() {
                             <TableCell className="text-right">
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" className="h-8 w-8 p-0">
+                                  <Button
+                                    variant="ghost"
+                                    className="h-8 w-8 p-0"
+                                  >
                                     <MoreHorizontal className="h-4 w-4" />
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                  <DropdownMenuItem>Edit Course</DropdownMenuItem>
-                                  <DropdownMenuItem>View Details</DropdownMenuItem>
-                                  <DropdownMenuItem>Assign Instructor</DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    Edit Course
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    View Details
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    Assign Instructor
+                                  </DropdownMenuItem>
                                   <DropdownMenuSeparator />
-                                  <DropdownMenuItem className="text-destructive">Delete Course</DropdownMenuItem>
+                                  <DropdownMenuItem className="text-destructive">
+                                    Delete Course
+                                  </DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </TableCell>
@@ -282,14 +305,18 @@ export default function AcademicManagement() {
                 <Card>
                   <CardHeader>
                     <CardTitle>Department Management</CardTitle>
-                    <CardDescription>Manage academic departments</CardDescription>
+                    <CardDescription>
+                      Manage academic departments
+                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       {departments.map((dept) => (
                         <Card key={dept.id}>
                           <CardHeader>
-                            <CardTitle className="text-lg">{dept.name}</CardTitle>
+                            <CardTitle className="text-lg">
+                              {dept.name}
+                            </CardTitle>
                             <CardDescription>Head: {dept.hod}</CardDescription>
                           </CardHeader>
                           <CardContent>
@@ -307,7 +334,10 @@ export default function AcademicManagement() {
                                 <span>{dept.students}</span>
                               </div>
                             </div>
-                            <Button className="w-full mt-4 bg-transparent" variant="outline">
+                            <Button
+                              className="w-full mt-4 bg-transparent"
+                              variant="outline"
+                            >
                               Manage Department
                             </Button>
                           </CardContent>
@@ -322,13 +352,19 @@ export default function AcademicManagement() {
                 <Card>
                   <CardHeader>
                     <CardTitle>Academic Programs</CardTitle>
-                    <CardDescription>Manage degree programs and curricula</CardDescription>
+                    <CardDescription>
+                      Manage degree programs and curricula
+                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="text-center py-8">
                       <BookOpen className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                      <h3 className="text-lg font-medium mb-2">No Programs Yet</h3>
-                      <p className="text-muted-foreground mb-4">Create your first academic program to get started.</p>
+                      <h3 className="text-lg font-medium mb-2">
+                        No Programs Yet
+                      </h3>
+                      <p className="text-muted-foreground mb-4">
+                        Create your first academic program to get started.
+                      </p>
                       <Button>
                         <Plus className="mr-2 h-4 w-4" />
                         Create Program
@@ -342,5 +378,5 @@ export default function AcademicManagement() {
         </main>
       </div>
     </div>
-  )
+  );
 }

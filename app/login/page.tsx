@@ -99,9 +99,14 @@ export default function LoginPage() {
       });
     } catch (error: any) {
       console.error("Login error:", error);
+      const status = error?.status;
+      const message =
+        status === 400 || status === 401
+          ? "Invalid email or password."
+          : error?.message || "Unable to sign in. Please try again.";
       toast({
         title: "Login failed",
-        description: error.message || "Invalid credentials. Please try again.",
+        description: message,
         variant: "destructive",
       });
     } finally {

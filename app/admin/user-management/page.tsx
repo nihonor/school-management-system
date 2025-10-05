@@ -68,6 +68,7 @@ import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { AddUserDialog } from "@/components/add-user-dialog";
 import { NotificationDropdown } from "@/components/notification-dropdown";
+import { useAuth } from "@/hooks/use-auth";
 
 export default function UserManagement() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -76,12 +77,17 @@ export default function UserManagement() {
 
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<any | null>(null);
   const [editRole, setEditRole] = useState<string>("");
   const [editDept, setEditDept] = useState<string>("");
+  const [resetPwd, setResetPwd] = useState<string | null>(null);
+  const [resetLoading, setResetLoading] = useState(false);
 
   const { users, updateUser, deleteUser } = useUserStore();
   const { toast } = useToast();
+  const { logout } = useAuth();
 
   const filteredUsers = useMemo(() => {
     return users.filter((user) => {
@@ -109,17 +115,31 @@ export default function UserManagement() {
   };
 
   const handleResetPassword = async (userId: number) => {
+    setSelectedUser(users.find((u) => u.id === userId) || null);
+    setResetPwd(null);
+    setResetOpen(true);
+  };
+
+  const performResetPassword = async () => {
+    if (!selectedUser) return;
     try {
-      const res = await api.resetUserPassword(userId);
-      const pwd = res?.temp_password;
+      setResetLoading(true);
+      const res = await api.resetUserPassword(selectedUser.id);
+      const pwd = res?.temp_password || null;
+      setResetPwd(pwd);
       if (pwd) {
         try {
           await navigator.clipboard.writeText(pwd);
-        } catch {}
-        toast({
-          title: "Password Reset",
-          description: `Temp password: ${pwd}`,
-        });
+          toast({
+            title: "Password Reset",
+            description: "Temp password copied to clipboard.",
+          });
+        } catch {
+          toast({
+            title: "Password Reset",
+            description: `Temp password: ${pwd}`,
+          });
+        }
       } else {
         toast({
           title: "Password Reset",
@@ -132,7 +152,14 @@ export default function UserManagement() {
         description: e?.message || "Unable to reset password",
         variant: "destructive",
       });
+    } finally {
+      setResetLoading(false);
     }
+  };
+
+  const openProfileView = (user: any) => {
+    setSelectedUser(user);
+    setProfileOpen(true);
   };
 
   const openEditUser = (user: any) => {
@@ -203,15 +230,13 @@ export default function UserManagement() {
 
             <NotificationDropdown />
 
-            <Button variant="ghost" size="icon">
-              <Bell className="h-4 w-4" />
-            </Button>
-
-            <DropdownMenu>
+            <DropdownMenu
+              onOpenChange={(open) => console.log("profile menu open:", open)}
+            >
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
-                  className="relative h-8 w-8 rounded-full"
+                  className="relative h-8 w-8 rounded-full z-50 pointer-events-auto"
                 >
                   <Avatar className="h-8 w-8">
                     <AvatarImage
@@ -222,7 +247,16 @@ export default function UserManagement() {
                   </Avatar>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-56" align="end" forceMount>
+              <DropdownMenuContent
+                className="w-56"
+                align="end"
+                side="bottom"
+                sideOffset={8}
+                avoidCollisions={false}
+                alignOffset={0}
+                collisionPadding={0}
+                forceMount
+              >
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
                     <p className="text-sm font-medium leading-none">
@@ -238,7 +272,12 @@ export default function UserManagement() {
                   <Settings className="mr-2 h-4 w-4" />
                   <span>Settings</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={(e) => {
+                    e.preventDefault();
+                    logout();
+                  }}
+                >
                   <LogOut className="mr-2 h-4 w-4" />
                   <span>Log out</span>
                 </DropdownMenuItem>
@@ -486,11 +525,7 @@ export default function UserManagement() {
                               <DropdownMenuItem
                                 onSelect={(e) => {
                                   e.preventDefault();
-                                  console.log(
-                                    "View profile clicked for:",
-                                    user.name
-                                  );
-                                  // Add view profile functionality here
+                                  openProfileView(user);
                                 }}
                               >
                                 View Profile
@@ -498,10 +533,6 @@ export default function UserManagement() {
                               <DropdownMenuItem
                                 onSelect={(e) => {
                                   e.preventDefault();
-                                  console.log(
-                                    "Reset password clicked for:",
-                                    user.name
-                                  );
                                   handleResetPassword(user.id);
                                 }}
                               >
@@ -591,6 +622,101 @@ export default function UserManagement() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {/* Reset Password Dialog */}
+      <Dialog open={resetOpen} onOpenChange={setResetOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reset Password</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              {selectedUser
+                ? `Generate a temporary password for ${selectedUser.name}.`
+                : "Generate a temporary password."}
+            </p>
+            {resetPwd && (
+              <div className="grid gap-2">
+                <label className="text-sm font-medium">
+                  Temporary Password
+                </label>
+                <div className="flex items-center gap-2">
+                  <Input readOnly value={resetPwd} />
+                  <Button
+                    variant="outline"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(resetPwd);
+                        toast({
+                          title: "Copied",
+                          description: "Password copied to clipboard.",
+                        });
+                      } catch {}
+                    }}
+                  >
+                    Copy
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setResetOpen(false)}>
+              Close
+            </Button>
+            <Button onClick={performResetPassword} disabled={resetLoading}>
+              {resetLoading ? "Generating..." : "Generate"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* View Profile Dialog */}
+      <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>User Profile</DialogTitle>
+          </DialogHeader>
+          {selectedUser && (
+            <div className="grid gap-3">
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <span className="text-muted-foreground">Name</span>
+                <span className="font-medium">{selectedUser.name}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <span className="text-muted-foreground">Email</span>
+                <span>{selectedUser.email}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <span className="text-muted-foreground">Role</span>
+                <span>
+                  <Badge variant="outline">{selectedUser.role}</Badge>
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <span className="text-muted-foreground">Department</span>
+                <span>{selectedUser.department}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <span className="text-muted-foreground">Status</span>
+                <span>{selectedUser.status}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <span className="text-muted-foreground">Join Date</span>
+                <span>{selectedUser.joinDate}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <span className="text-muted-foreground">Last Login</span>
+                <span>{selectedUser.lastLogin}</span>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setProfileOpen(false)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
