@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -43,6 +43,33 @@ export function AddCourseDialog() {
   const addNotification = useNotificationStore((s) => s.addNotification);
 
   const [saving, setSaving] = useState(false);
+  const [teachers, setTeachers] = useState<Array<{ id: number; name: string }>>(
+    []
+  );
+  const [loadingTeachers, setLoadingTeachers] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setLoadingTeachers(true);
+    api
+      .listTeachers()
+      .then((ts) => {
+        if (cancelled) return;
+        setTeachers(ts.map((t) => ({ id: t.id, name: t.name })));
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setTeachers([]);
+      })
+      .finally(() => {
+        if (cancelled) return;
+        setLoadingTeachers(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,11 +148,34 @@ export function AddCourseDialog() {
           </div>
           <div className="grid grid-cols-4 items-center gap-4">
             <Label className="text-right">Instructor</Label>
-            <Input
-              className="col-span-3"
+            <Select
               value={form.instructor}
-              onChange={(e) => setForm({ ...form, instructor: e.target.value })}
-            />
+              onValueChange={(v) => setForm({ ...form, instructor: v })}
+              disabled={loadingTeachers}
+            >
+              <SelectTrigger className="col-span-3">
+                <SelectValue
+                  placeholder={
+                    loadingTeachers
+                      ? "Loading teachers..."
+                      : "Select instructor"
+                  }
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {teachers.length === 0 ? (
+                  <SelectItem disabled value="none">
+                    No users available
+                  </SelectItem>
+                ) : (
+                  teachers.map((t) => (
+                    <SelectItem key={t.id} value={String(t.id)}>
+                      {t.name}
+                    </SelectItem>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
           </div>
           <div className="grid grid-cols-4 items-center gap-4">
             <Label className="text-right">Credits</Label>

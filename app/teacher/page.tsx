@@ -230,9 +230,32 @@ export default function TeacherDashboard() {
           api.getTeacherStudents(id).catch(() => []),
         ]);
 
+      // Normalize classes to UI shape from backend
+      const rawClasses = (
+        dashboardResponse.my_classes?.length
+          ? dashboardResponse.my_classes
+          : classesResponse
+      ) as any[];
+      const normalizedClasses = (rawClasses || []).map((c) => ({
+        id: c.id,
+        name: c.name || c.title || c.course?.title || "",
+        code: c.code || c.course?.code || "",
+        students: c.students ?? c.students_count ?? c.studentsInCourse ?? 0,
+        schedule: c.schedule || c.schedule_text || c.section || "TBD",
+        room: c.room || c.location || "TBD",
+        progress: typeof c.progress === "number" ? c.progress : 0,
+      }));
+
+      // Students are already close to UI shape in backend
+      const normalizedStudents = (
+        dashboardResponse.recent_students?.length
+          ? dashboardResponse.recent_students
+          : studentsResponse
+      ) as any[];
+
       setDashboardData(dashboardResponse);
-      setMyClasses(dashboardResponse.my_classes || classesResponse);
-      setRecentStudents(dashboardResponse.recent_students || studentsResponse);
+      setMyClasses(normalizedClasses);
+      setRecentStudents(normalizedStudents || []);
       setTasks(dashboardResponse.upcoming_tasks || []);
 
       toast({

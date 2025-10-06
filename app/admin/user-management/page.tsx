@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -85,7 +85,32 @@ export default function UserManagement() {
   const [resetPwd, setResetPwd] = useState<string | null>(null);
   const [resetLoading, setResetLoading] = useState(false);
 
-  const { users, updateUser, deleteUser } = useUserStore();
+  const { users, updateUser, deleteUser, setUsers } = useUserStore();
+  // Load users from backend on mount to ensure real user IDs
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .listUsers()
+      .then((remote) => {
+        if (cancelled) return;
+        setUsers(
+          remote.map((u) => ({
+            id: u.id,
+            name: u.name,
+            email: u.email,
+            role: u.role as any,
+            department: u.department || "",
+            status: (u.status as any) || "Active",
+            joinDate: u.join_date || "",
+            lastLogin: "",
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const { toast } = useToast();
   const { logout } = useAuth();
 
@@ -122,6 +147,7 @@ export default function UserManagement() {
 
   const performResetPassword = async () => {
     if (!selectedUser) return;
+    if (resetPwd) return; // prevent generating multiple times per dialog open
     try {
       setResetLoading(true);
       const res = await api.resetUserPassword(selectedUser.id);
@@ -663,8 +689,15 @@ export default function UserManagement() {
             <Button variant="outline" onClick={() => setResetOpen(false)}>
               Close
             </Button>
-            <Button onClick={performResetPassword} disabled={resetLoading}>
-              {resetLoading ? "Generating..." : "Generate"}
+            <Button
+              onClick={performResetPassword}
+              disabled={resetLoading || !!resetPwd}
+            >
+              {resetLoading
+                ? "Generating..."
+                : resetPwd
+                ? "Generated"
+                : "Generate"}
             </Button>
           </DialogFooter>
         </DialogContent>

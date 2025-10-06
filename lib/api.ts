@@ -10,6 +10,13 @@ export function setAuthToken(token: string | null) {
 
 async function request<T>(path: string, options: { method?: HttpMethod; body?: any; headers?: Record<string, string> } = {}) {
   const { method = "GET", body, headers = {} } = options
+  // Ensure auth token is available on the client even if setAuthToken wasn't called yet
+  if (!authToken && typeof window !== 'undefined') {
+    try {
+      const stored = window.localStorage?.getItem('access_token')
+      if (stored) authToken = stored
+    } catch {}
+  }
   const res = await fetch(`${API_BASE_URL}${path}`, {
     method,
     headers: {
@@ -60,6 +67,7 @@ export const api = {
   listAttendance: (studentId: number) => request<any[]>(`/api/attendance/?student=${studentId}`),
   createAttendanceSession: (payload: { course: number; taken_by: number; date?: string; entries: Array<{ student: number; status: string; notes?: string }> }) =>
     request<{ created: number }>(`/api/attendance/session/`, { method: "POST", body: payload }),
+  listCourseRoster: (courseId: number) => request<{ course: number; students: Array<{ id: number; student_id: string; name: string; email: string }> }>(`/api/attendance/roster/?course=${courseId}`),
   listSchedule: (studentId: number) => request<any[]>(`/api/student-portal/${studentId}/timetable/`),
   feeStatement: (studentId: number) => request<{ student: number; balance: string; invoices: any[]; payments: any[] }>(`/api/student-portal/${studentId}/fee-statement/`),
   listGradesByEnrollment: (enrollmentId: number) => request<any[]>(`/api/grades/?enrollment=${enrollmentId}`),
@@ -109,6 +117,21 @@ export const api = {
     join_date?: string;
   }>>("/api/users/"),
 
+  // Convenience helper for teacher dropdowns
+  listTeachers: async () => {
+    const users = await request<Array<{
+      id: number;
+      name: string;
+      email: string;
+      role: string;
+      department: string;
+      status?: string;
+      join_date?: string;
+    }>>("/api/users/");
+    const teachers = users.filter((u) => u.role === "teacher");
+    return teachers.length > 0 ? teachers : users; // fallback: show all users if none tagged as teacher
+  },
+
   updateUser: (id: number, payload: { role?: string; department?: string; is_active?: boolean }) =>
     request<{ status: string }>(`/api/users/${id}/`, { method: "PATCH", body: payload }),
 
@@ -142,7 +165,16 @@ export const api = {
   listStudents: () => request<any[]>("/api/students/"),
   listCourses: () => request<any[]>("/api/courses/"),
   createCourse: (payload: { name: string; code: string; department: string; instructor: string; students?: number; credits?: number; semester?: string; status?: string; schedule?: string; room?: string }) =>
-    request<{ id: number }>("/api/courses/", { method: "POST", body: payload }),
+    // Map UI form fields to backend Course model fields
+    request<{ id: number }>("/api/courses/", {
+      method: "POST",
+      body: {
+        code: payload.code,
+        title: payload.name,
+        description: payload.department ? `Department: ${payload.department}` : "",
+        credits: payload.credits ?? 3,
+      },
+    }),
 
   // Teacher endpoints
   listMyClasses: (teacherId: number) => request<any[]>(`/api/allocations/?teacher=${teacherId}`),

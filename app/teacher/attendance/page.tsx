@@ -84,20 +84,14 @@ export default function TeacherAttendancePage() {
   const handleOpenModal = async (item: any) => {
     try {
       setSelected(item);
-      // Fetch roster for this class (students enrolled in course)
-      // Backend returns via teacher portal students; filter by course code
       if (!currentUser?.id) return;
-      const students = await api
-        .getTeacherStudents(currentUser.id)
-        .then((list) => list.filter((s: any) => s.class === item.code));
+      // Use attendance roster endpoint with real course id
+      const roster = await api.listCourseRoster(item.course_id || item.courseId || item.id);
+      const students = roster.students || [];
       setSession({
-        course: item.id,
+        course: item.course_id || item.courseId || item.id,
         date: new Date().toISOString().slice(0, 10),
-        entries: students.map((s: any) => ({
-          student: s.id,
-          name: s.name,
-          status: "absent",
-        })),
+        entries: students.map((s: any) => ({ student: s.id, name: s.name, status: "absent" })),
       });
       setOpen(true);
     } catch (e: any) {
@@ -143,7 +137,7 @@ export default function TeacherAttendancePage() {
         status: e.status,
       }));
       await api.createAttendanceSession({
-        course: selected.id,
+        course: (selected.course_id || selected.courseId || selected.id),
         taken_by: currentUser.id,
         date: session.date,
         entries: entriesPayload,

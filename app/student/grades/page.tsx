@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useAuth } from "@/hooks/use-auth";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -31,15 +32,15 @@ export default function StudentGradesPage() {
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const { user: currentUser } = useAuth();
   useEffect(() => {
     let mounted = true;
     (async () => {
       try {
-        // For demo, pull all enrollments and then grades if needed; here we assume backend returns grades list directly per enrollment id
-        const enrollmentId = 1;
+        const studentId = currentUser?.id || 1;
         const data = await (
           await import("@/lib/api")
-        ).api.listGradesByEnrollment(enrollmentId);
+        ).api.getStudentGrades(studentId);
         if (!mounted) return;
         setItems(data);
       } catch (e) {
@@ -51,7 +52,7 @@ export default function StudentGradesPage() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [currentUser?.id]);
 
   return (
     <div className="min-h-screen bg-background">

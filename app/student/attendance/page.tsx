@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useAuth } from "@/hooks/use-auth";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -31,12 +32,12 @@ export default function StudentAttendancePage() {
   const [records, setRecords] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const { user: currentUser } = useAuth();
   useEffect(() => {
     let mounted = true;
     (async () => {
       try {
-        // TODO: replace with actual logged-in student id from auth/user context
-        const studentId = 1;
+        const studentId = currentUser?.id || 1;
         const data = await (
           await import("@/lib/api")
         ).api.listAttendance(studentId);
@@ -51,7 +52,7 @@ export default function StudentAttendancePage() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [currentUser?.id]);
 
   return (
     <div className="min-h-screen bg-background">
