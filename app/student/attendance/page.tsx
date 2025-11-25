@@ -31,16 +31,25 @@ import {
 export default function StudentAttendancePage() {
   const [records, setRecords] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [noStudentProfile, setNoStudentProfile] = useState(false);
 
   const { user: currentUser } = useAuth();
   useEffect(() => {
     let mounted = true;
     (async () => {
       try {
-        const studentId = currentUser?.id || 1;
-        const data = await (
-          await import("@/lib/api")
-        ).api.listAttendance(studentId);
+        const apiMod = await import("@/lib/api");
+        const userId = currentUser?.id || 0;
+        const students = userId
+          ? await apiMod.api.getStudentByUser(userId)
+          : [];
+        const sid = students?.[0]?.id;
+        if (!sid) {
+          setNoStudentProfile(true);
+          setRecords([]);
+          return;
+        }
+        const data = await apiMod.api.listAttendance(sid);
         if (!mounted) return;
         setRecords(data);
       } catch (e) {
@@ -53,6 +62,20 @@ export default function StudentAttendancePage() {
       mounted = false;
     };
   }, [currentUser?.id]);
+
+  if (noStudentProfile) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center space-y-2">
+          <div className="text-lg font-medium">No student profile found</div>
+          <div className="text-sm text-muted-foreground">
+            Please log in with a student account or create a student profile for
+            this user.
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">

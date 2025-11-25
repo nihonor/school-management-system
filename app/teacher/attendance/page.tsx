@@ -86,12 +86,18 @@ export default function TeacherAttendancePage() {
       setSelected(item);
       if (!currentUser?.id) return;
       // Use attendance roster endpoint with real course id
-      const roster = await api.listCourseRoster(item.course_id || item.courseId || item.id);
+      const roster = await api.listCourseRoster(
+        item.course_id || item.courseId || item.id
+      );
       const students = roster.students || [];
       setSession({
         course: item.course_id || item.courseId || item.id,
         date: new Date().toISOString().slice(0, 10),
-        entries: students.map((s: any) => ({ student: s.id, name: s.name, status: "absent" })),
+        entries: students.map((s: any) => ({
+          student: s.id,
+          name: s.name,
+          status: "absent",
+        })),
       });
       setOpen(true);
     } catch (e: any) {
@@ -137,7 +143,7 @@ export default function TeacherAttendancePage() {
         status: e.status,
       }));
       await api.createAttendanceSession({
-        course: (selected.course_id || selected.courseId || selected.id),
+        course: selected.course_id || selected.courseId || selected.id,
         taken_by: currentUser.id,
         date: session.date,
         entries: entriesPayload,

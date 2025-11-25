@@ -85,8 +85,22 @@ export function useAuth() {
     }
   };
 
-  const logout = () => {
+  const logout = async () => {
     try {
+      // Get refresh token for blacklisting
+      const refreshToken = localStorage.getItem("refresh_token");
+      
+      // Call backend logout to blacklist the token
+      if (refreshToken) {
+        try {
+          const { api } = await import("@/lib/api");
+          await api.logout(refreshToken);
+        } catch (error) {
+          // Continue with logout even if backend call fails
+          console.error("Error calling backend logout:", error);
+        }
+      }
+      
       // Clear all auth data
       localStorage.removeItem("access_token");
       localStorage.removeItem("refresh_token");

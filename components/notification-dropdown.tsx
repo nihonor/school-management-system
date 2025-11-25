@@ -48,14 +48,9 @@ export function NotificationDropdown() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        className="w-80 ring-1 ring-primary"
+        className="w-80"
         align="end"
-        side="bottom"
         sideOffset={8}
-        avoidCollisions={false}
-        alignOffset={0}
-        collisionPadding={0}
-        forceMount
       >
         <DropdownMenuLabel className="flex items-center justify-between">
           <span>Notifications</span>

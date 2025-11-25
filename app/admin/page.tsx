@@ -62,20 +62,14 @@ import { NotificationDropdown } from "@/components/notification-dropdown";
 import { formatDistanceToNow } from "date-fns";
 
 export default function AdminDashboard() {
+  const [searchQuery, setSearchQuery] = useState("");
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState({
-    total_students: 0,
-    total_teachers: 0,
-    total_courses: 0,
-    monthly_revenue: "$0",
-    revenue_change: "+0%",
-  });
+  const [stats, setStats] = useState<any>({});
   const [recentUsers, setRecentUsers] = useState<any[]>([]);
+  const [allUsers, setAllUsers] = useState<any[]>([]);
   const [systemAlerts, setSystemAlerts] = useState<any[]>([]);
   const [upcomingEvents, setUpcomingEvents] = useState<any[]>([]);
-  const [allUsers, setAllUsers] = useState<any[]>([]);
-
-  const router = useRouter();
   const { toast } = useToast();
   const { user: currentUser, logout, requireAuth } = useAuth();
 
@@ -169,29 +163,29 @@ export default function AdminDashboard() {
   const dashboardStats = [
     {
       title: "Total Students",
-      value: stats.total_students.toString(),
+      value: stats?.total_students?.toString() || "0",
       change: "",
       icon: Users,
       color: "text-blue-600",
     },
     {
       title: "Total Teachers",
-      value: stats.total_teachers.toString(),
+      value: stats?.total_teachers?.toString() || "0",
       change: "",
       icon: GraduationCap,
       color: "text-green-600",
     },
     {
       title: "Total Courses",
-      value: stats.total_courses.toString(),
+      value: stats?.total_courses?.toString() || "0",
       change: "",
       icon: BookOpen,
       color: "text-purple-600",
     },
     {
       title: "Monthly Revenue",
-      value: `$${stats.monthly_revenue}`,
-      change: stats.revenue_change,
+      value: `$${stats?.monthly_revenue || "0"}`,
+      change: stats?.revenue_change || "",
       icon: DollarSign,
       color: "text-yellow-600",
     },
@@ -209,10 +203,10 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-background mt-4">
+    <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="border-b border-border bg-card">
-        <div className="flex h-16 items-center px-6">
+      <header className="border-b border-border bg-card sticky top-0 z-50">
+        <div className="flex h-16 items-center px-6 relative">
           <div className="flex items-center space-x-4">
             <Link href="/" className="flex items-center space-x-2">
               <GraduationCap className="h-6 w-6 text-primary" />
@@ -235,8 +229,15 @@ export default function AdminDashboard() {
 
             <NotificationDropdown />
 
-            <Button variant="ghost" size="icon">
-              <Bell className="h-4 w-4" />
+            {/* Temporary visible logout button for testing */}
+            <Button 
+              variant="ghost" 
+              size="sm"
+              onClick={logout}
+              className="text-sm"
+            >
+              <LogOut className="mr-2 h-4 w-4" />
+              Logout
             </Button>
 
             <DropdownMenu>
@@ -250,11 +251,15 @@ export default function AdminDashboard() {
                       src="/placeholder.svg?height=32&width=32"
                       alt="Admin"
                     />
-                    <AvatarFallback>AD</AvatarFallback>
+                    <AvatarFallback>
+                      {currentUser
+                        ? `${currentUser.first_name?.[0] || ""}${currentUser.last_name?.[0] || ""}`.toUpperCase() || "AD"
+                        : "AD"}
+                    </AvatarFallback>
                   </Avatar>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-56" align="start" forceMount>
+              <DropdownMenuContent className="w-56" align="end" forceMount>
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
                     <p className="text-sm font-medium leading-none">

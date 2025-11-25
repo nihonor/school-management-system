@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -74,6 +74,7 @@ export default function StudentDashboard() {
   );
   const [loading, setLoading] = useState(true);
   const [studentId, setStudentId] = useState<number | null>(null);
+  const [noStudentProfile, setNoStudentProfile] = useState(false);
 
   // Dashboard data states
   const [dashboardData, setDashboardData] = useState<any>({
@@ -110,60 +111,76 @@ export default function StudentDashboard() {
     string[]
   >([]);
 
+  const loadedRef = useRef(false);
   useEffect(() => {
-    // Check authentication with new hook
-    if (!requireAuth(["student"])) {
-      return;
+    if (loadedRef.current) return;
+    if (!requireAuth(["student"])) return;
+    if (currentUser?.id) {
+      loadedRef.current = true;
+      (async () => {
+        try {
+          let sid: number | undefined;
+          try {
+            const cached = sessionStorage.getItem("student_id");
+            if (cached) sid = parseInt(cached, 10);
+          } catch {}
+          if (!sid || !Number.isFinite(sid) || sid <= 0) {
+            const students = await api.getStudentByUser(currentUser.id);
+            sid = students?.[0]?.id;
+            if (sid) {
+              try {
+                sessionStorage.setItem("student_id", String(sid));
+              } catch {}
+            }
+          }
+          if (sid) {
+            setStudentId(sid);
+            setNoStudentProfile(false);
+            await loadDashboardData(sid);
+          } else {
+            setNoStudentProfile(true);
+            setLoading(false);
+          }
+        } catch {
+          setLoading(false);
+        }
+      })();
     }
+  }, [currentUser?.id]);
 
-    // For demo purposes, use student ID 1 (first student from sample data)
-    setStudentId(1);
-    loadDashboardData();
-  }, [requireAuth]);
-
-  const loadDashboardData = async () => {
-    if (!studentId && studentId !== 1) {
-      // Use default student ID for demo
-      const defaultStudentId = 1;
-      setStudentId(defaultStudentId);
-
-      try {
-        setLoading(true);
-
-        // Load dashboard data in parallel
-        const [dashboardResponse, coursesResponse, gradesResponse] =
-          await Promise.all([
-            api.getStudentDashboard(defaultStudentId).catch(() => ({
-              gpa: "3.85",
-              enrolled_courses: 4,
-              attendance_rate: "94%",
-              pending_fees: "1250",
-              recent_grades: [],
-              upcoming_assignments: [],
-              announcements: [],
-            })),
-            api.getStudentCourses(defaultStudentId).catch(() => []),
-            api.getStudentGrades(defaultStudentId).catch(() => []),
-          ]);
-
-        setDashboardData(dashboardResponse);
-        setEnrolledCourses(coursesResponse);
-        setRecentGrades(gradesResponse);
-
-        toast({
-          title: "Dashboard loaded",
-          description: "Your student dashboard has been updated.",
-        });
-      } catch (error: any) {
-        console.error("Error loading dashboard data:", error);
-        toast({
-          title: "Error loading dashboard",
-          description: "Failed to load dashboard data. Using demo data.",
-          variant: "destructive",
-        });
-      } finally {
-        setLoading(false);
-      }
+  const loadDashboardData = async (id: number) => {
+    try {
+      setLoading(true);
+      const [dashboardResponse, coursesResponse, gradesResponse] =
+        await Promise.all([
+          api.getStudentDashboard(id).catch(() => ({
+            gpa: "3.85",
+            enrolled_courses: 4,
+            attendance_rate: "94%",
+            pending_fees: "1250",
+            recent_grades: [],
+            upcoming_assignments: [],
+            announcements: [],
+          })),
+          api.getStudentCourses(id).catch(() => []),
+          api.getStudentGrades(id).catch(() => []),
+        ]);
+      setDashboardData(dashboardResponse);
+      setEnrolledCourses(coursesResponse);
+      setRecentGrades(gradesResponse);
+      toast({
+        title: "Dashboard loaded",
+        description: "Your student dashboard has been updated.",
+      });
+    } catch (error: any) {
+      console.error("Error loading dashboard data:", error);
+      toast({
+        title: "Error loading dashboard",
+        description: "Failed to load dashboard data. Using demo data.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -306,6 +323,20 @@ export default function StudentDashboard() {
         <div className="flex items-center space-x-2">
           <Loader2 className="h-6 w-6 animate-spin" />
           <span>Loading dashboard...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (noStudentProfile) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center space-y-2">
+          <div className="text-lg font-medium">No student profile found</div>
+          <div className="text-sm text-muted-foreground">
+            Please log in with a student account or create a student profile for
+            this user.
+          </div>
         </div>
       </div>
     );

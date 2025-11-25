@@ -37,10 +37,13 @@ export default function StudentGradesPage() {
     let mounted = true;
     (async () => {
       try {
-        const studentId = currentUser?.id || 1;
-        const data = await (
-          await import("@/lib/api")
-        ).api.getStudentGrades(studentId);
+        const apiMod = await import("@/lib/api");
+        const userId = currentUser?.id || 0;
+        const students = userId
+          ? await apiMod.api.getStudentByUser(userId)
+          : [];
+        const studentId = students?.[0]?.id || 1;
+        const data = await apiMod.api.getStudentGrades(studentId);
         if (!mounted) return;
         setItems(data);
       } catch (e) {

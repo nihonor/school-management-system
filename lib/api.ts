@@ -56,6 +56,9 @@ export const api = {
   login: (payload: { username: string; password: string }) =>
     request<{ access: string; refresh: string; user: any }>("/api/auth/jwt/create/", { method: "POST", body: payload }),
 
+  logout: (refreshToken: string) =>
+    request<{ message: string }>("/api/auth/logout/", { method: "POST", body: { refresh: refreshToken } }),
+
   createUser: (payload: { name: string; email: string; role: string; department: string }) =>
     request<{ id: number; temp_password?: string }>("/api/users/", { method: "POST", body: payload }),
 
@@ -163,6 +166,7 @@ export const api = {
   listReports: () => request<any[]>("/api/reports/"),
   listCourseAllocations: () => request<any[]>("/api/allocations/"),
   listStudents: () => request<any[]>("/api/students/"),
+  getStudentByUser: (userId: number) => request<any[]>(`/api/students/?user=${userId}`),
   listCourses: () => request<any[]>("/api/courses/"),
   createCourse: (payload: { name: string; code: string; department: string; instructor: string; students?: number; credits?: number; semester?: string; status?: string; schedule?: string; room?: string }) =>
     // Map UI form fields to backend Course model fields
